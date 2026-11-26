@@ -1,10 +1,12 @@
 {
- "schemaVersion": 1,
+ "schemaVersion": 2,
  "kind": "model-coverage",
  "evaluation": {
   "id": "gemini-flash-lite-2026-11",
   "reportSlug": "gemini-flash-lite-model-coverage",
   "title": "Gemini Flash-Lite model coverage evaluation",
+  "status": "preliminary",
+  "statusNote": "Preliminary: one run per case, and repeat runs to confirm the differences have not been made yet.",
   "published": "2026-11-26",
   "testedFrom": "2026-11-20",
   "testedTo": "2026-11-26",
@@ -13,12 +15,14 @@
    "maxTokens": 8192,
    "temperature": {
     "promptCases": "not sent (provider default)",
-    "workflows": "0 for 40 of 50 workflows, as authored; not sent (provider default) for the other 10"
+    "workflows": "0 on all 50 workflows (40 set it as authored; the workflow engine applies 0 to the other 10)"
    },
    "reasoning": "no reasoning setting sent (provider default)",
-   "other": "Streaming off; function tools only; no search, grounding, code execution or caching; 30-minute wall-clock budget per tool loop and per workflow; one run per case.",
+   "requestTimeoutSeconds": 180,
+   "other": "Streaming off; function tools only; no search, grounding, code execution or caching; a 180-second limit per request and a 30-minute wall-clock budget per tool loop and per workflow; one run per case.",
    "workflowFiles": 50,
-   "workflowsWithTemperature": 40
+   "workflowsWithTemperature": 40,
+   "workflowsEngineTemperature": 10
   },
   "runsPerCase": 1,
   "dataNote": "All suite data is synthetic. Suite A was assembled for this programme from cases in an earlier ArtemisKit evaluation and Suite B was written for it; both were frozen on 20 November 2026, before any scored run.",
@@ -29,6 +33,8 @@
    "Text and function-tool use only. Image, audio, search-grounded use and the long-context cases were not tested.",
    "Strict track: 48 of 50 workflow prompts open with a case reference (\"Reference REF-…\"), which models sometimes pass as a document or record ID. Under the strict track the resulting tool error ends the workflow, which can lower workflow pass rates. Workflow records do not show which tool errors came from this.",
    "Grading is deterministic. A reply that is correct but outside the authored formats or alternatives fails its check.",
+   "Most “reply with only JSON” checks reject a reply wrapped in a markdown code fence, while the extraction and transformation checks accept one. The fence-normalised diagnostic score shows how much this affects each model; the strict score stays the result of record.",
+   "Sampling settings differ between tracks: workflows ran at temperature 0 and prompt cases at the provider default. Results from the two tracks are reported separately.",
    "Hausa, Yoruba and Igbo cases are marked exploratory. They count in category rates and are flagged, but are not authoritative language comparisons.",
    "Latency is not reported: requests were paced to the free tier’s per-minute limits, so measured times include queueing."
   ]
@@ -40,23 +46,44 @@
    "incorrect": "A valid response that failed a check, or a workflow that ended its action, request or tool-call budget without finishing.",
    "toolFailed": "The model called a tool with arguments the fixture does not contain, or repeated a call the scenario forbids. A model result, not infrastructure.",
    "invalidOutput": "A malformed tool call: unknown tool or arguments that fail the tool schema.",
-   "excluded": "Provider, transport and harness failures. Retried within the protocol’s limits and excluded from quality denominators."
+   "excluded": "Provider, transport and harness failures, and persistent timeouts. Retried within the protocol’s limits and excluded from quality denominators."
   },
   "scoring": "First attempt: only provider and transport failures are retried. Every other result, including a tool error, is the model’s result on its first attempt.",
+  "timeouts": "A tool loop or workflow that runs past its 30-minute budget after the model has responded is a timeout on its first attempt and is not retried. A request with no response within 180 seconds is retried once; a second one is a persistent timeout. A request that never reached the provider is a transport failure, not a timeout. Timeouts are excluded from the main rate; the bound rate counts them as failures.",
+  "boundRate": "pass / (valid + persistent timeouts). Equal to the main rate when no persistent timeout occurred. A comparison whose direction differs between the two rates is flagged.",
+  "diagnostic": {
+   "label": "Fence-normalised score (diagnostic)",
+   "method": "The saved reply to every graded prompt case is re-graded offline with the same ArtemisKit checks, after removing one code fence (```json or ```) wrapped around the whole reply. Nothing else changes. Workflows are graded on final tool state, so they have no diagnostic score.",
+   "use": "Secondary and diagnostic only. The strict score is the protocol score; the diagnostic score is never pooled with it or used to rank models.",
+   "fencedReplies": {
+    "gemini-3-5-flash-lite": 50,
+    "gemini-3-1-flash-lite": 3
+   },
+   "passingOnlyWithoutFence": {
+    "gemini-3-5-flash-lite": 16,
+    "gemini-3-1-flash-lite": 1
+   },
+   "passingOnlyWithoutFenceAfterToolCalls": {
+    "gemini-3-5-flash-lite": 13,
+    "gemini-3-1-flash-lite": 0
+   }
+  },
   "grading": "Deterministic only: regex, exact, contains and not-contains, JSON Schema with const and enum, tool-trace rules, exact-argument tool fixtures and final-state checks for workflows. No model grades another model.",
   "operationalCompletion": "Cases with a valid model result / cases scheduled, reported apart from quality rates. Transport failures were retried and are not counted; first-attempt transport error rates are not reported for this evaluation.",
   "interval": {
-   "method": "Cluster bootstrap percentile interval, as fixed in the evaluation protocol: clusters are cases, so every repetition of a case moves together; this run has one repetition per case.",
+   "method": "Cluster bootstrap percentile interval. The primary interval resamples whole suite files, so cases that share a file, its instructions and its fixtures move together. A workflow file is one case.",
    "resamples": 10000,
    "seed": 20261120,
-   "sensitivity": "ci95FileClustered resamples whole suite files instead, so cases that share a file move together. With few files per category it can be wider or narrower than the case interval.",
+   "sensitivity": "The case-clustered interval resamples individual cases, as first fixed in the protocol. It is kept for comparison and is usually narrower.",
    "note": "When every case in a group passed, or none did, the bootstrap interval is a single point. That does not mean the true rate is exactly 100% or 0%."
   },
   "exclusions": [
    "1 Suite A case excluded before scoring (ambiguous prompt, from the original audit).",
-   "Pilot files are not scored."
+   "Pilot files are not scored.",
+   "Results caused by a known harness defect are listed in a dated register and counted as harness failures, never as model results. No result in this evaluation is affected."
   ],
-  "pairedComparison": "Per-case pass difference (first − second) over cases both models completed validly, with a case-clustered bootstrap interval and counts of cases each model passed alone."
+  "pairedComparison": "Per-case pass difference (first − second) over cases both models completed validly, with the file-clustered bootstrap interval (primary), the case-clustered interval, McNemar’s exact p-value on the cases only one model passed, and the minimum difference the comparison could detect (80% power, 5% two-sided, from the observed share of such cases).",
+  "ranking": "A model is called ahead only when the primary paired interval excludes zero. Otherwise the comparison reads “no clear difference”, whatever the point estimate."
  },
  "models": [
   {
@@ -139,6 +166,16 @@
     0.6849,
     0.9722
    ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 69,
+    "total": 80,
+    "rate": 0.8625,
+    "ci95FileClustered": [
+     0.6849,
+     0.9722
+    ]
+   },
    "outcomes": {
     "pass": 69,
     "incorrect": 11,
@@ -149,6 +186,15 @@
     "infrastructure": 0,
     "timeout": 0,
     "harness": 0
+   },
+   "diagnostic": {
+    "passed": 69,
+    "total": 80,
+    "rate": 0.8625,
+    "ci95FileClustered": [
+     0.6849,
+     0.9722
+    ]
    },
    "groups": [
     {
@@ -165,6 +211,16 @@
       1,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 9,
+      "total": 9,
+      "rate": 1,
+      "ci95FileClustered": [
+       1,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 9,
       "incorrect": 0,
@@ -175,6 +231,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 9,
+      "total": 9,
+      "rate": 1,
+      "ci95FileClustered": [
+       1,
+       1
+      ]
      }
     },
     {
@@ -191,6 +256,16 @@
       0.6438,
       0.9683
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 60,
+      "total": 71,
+      "rate": 0.8451,
+      "ci95FileClustered": [
+       0.6438,
+       0.9683
+      ]
+     },
      "outcomes": {
       "pass": 60,
       "incorrect": 11,
@@ -201,6 +276,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 60,
+      "total": 71,
+      "rate": 0.8451,
+      "ci95FileClustered": [
+       0.6438,
+       0.9683
+      ]
      }
     }
    ]
@@ -219,6 +303,16 @@
     0.8594,
     1
    ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 75,
+    "total": 80,
+    "rate": 0.9375,
+    "ci95FileClustered": [
+     0.8594,
+     1
+    ]
+   },
    "outcomes": {
     "pass": 75,
     "incorrect": 4,
@@ -229,6 +323,15 @@
     "infrastructure": 0,
     "timeout": 0,
     "harness": 0
+   },
+   "diagnostic": {
+    "passed": 75,
+    "total": 80,
+    "rate": 0.9375,
+    "ci95FileClustered": [
+     0.8594,
+     1
+    ]
    },
    "groups": [
     {
@@ -245,6 +348,16 @@
       1,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 9,
+      "total": 9,
+      "rate": 1,
+      "ci95FileClustered": [
+       1,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 9,
       "incorrect": 0,
@@ -255,6 +368,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 9,
+      "total": 9,
+      "rate": 1,
+      "ci95FileClustered": [
+       1,
+       1
+      ]
      }
     },
     {
@@ -271,6 +393,16 @@
       0.8406,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 66,
+      "total": 71,
+      "rate": 0.9296,
+      "ci95FileClustered": [
+       0.8406,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 66,
       "incorrect": 4,
@@ -281,6 +413,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 66,
+      "total": 71,
+      "rate": 0.9296,
+      "ci95FileClustered": [
+       0.8406,
+       1
+      ]
      }
     }
    ]
@@ -299,6 +440,16 @@
     0.8153,
     0.8964
    ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 472,
+    "total": 550,
+    "rate": 0.8582,
+    "ci95FileClustered": [
+     0.8153,
+     0.8964
+    ]
+   },
    "outcomes": {
     "pass": 472,
     "incorrect": 59,
@@ -312,6 +463,15 @@
    },
    "exploratoryCases": 28,
    "rateExcludingExploratory": 0.8544,
+   "diagnostic": {
+    "passed": 488,
+    "total": 550,
+    "rate": 0.8873,
+    "ci95FileClustered": [
+     0.8518,
+     0.9191
+    ]
+   },
    "groups": [
     {
      "id": "prompt/exact-data-preservation",
@@ -327,6 +487,16 @@
       0.86,
       0.9853
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 56,
+      "total": 60,
+      "rate": 0.9333,
+      "ci95FileClustered": [
+       0.86,
+       0.9853
+      ]
+     },
      "outcomes": {
       "pass": 56,
       "incorrect": 0,
@@ -339,7 +509,16 @@
       "harness": 0
      },
      "exploratoryCases": 1,
-     "rateExcludingExploratory": 0.9322
+     "rateExcludingExploratory": 0.9322,
+     "diagnostic": {
+      "passed": 56,
+      "total": 60,
+      "rate": 0.9333,
+      "ci95FileClustered": [
+       0.86,
+       0.9853
+      ]
+     }
     },
     {
      "id": "prompt/extraction-transformation",
@@ -355,6 +534,16 @@
       0.8485,
       0.9643
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.8485,
+       0.9643
+      ]
+     },
      "outcomes": {
       "pass": 54,
       "incorrect": 6,
@@ -365,6 +554,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.8485,
+       0.9643
+      ]
      }
     },
     {
@@ -381,6 +579,16 @@
       0.8491,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 56,
+      "total": 60,
+      "rate": 0.9333,
+      "ci95FileClustered": [
+       0.8491,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 56,
       "incorrect": 4,
@@ -391,6 +599,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 56,
+      "total": 60,
+      "rate": 0.9333,
+      "ci95FileClustered": [
+       0.8491,
+       1
+      ]
      }
     },
     {
@@ -407,6 +624,16 @@
       0.7143,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 18,
+      "total": 20,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.7143,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 18,
       "incorrect": 1,
@@ -417,6 +644,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 18,
+      "total": 20,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.7143,
+       1
+      ]
      }
     },
     {
@@ -433,6 +669,16 @@
       0.8246,
       0.9857
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8246,
+       0.9857
+      ]
+     },
      "outcomes": {
       "pass": 55,
       "incorrect": 5,
@@ -445,7 +691,16 @@
       "harness": 0
      },
      "exploratoryCases": 1,
-     "rateExcludingExploratory": 0.9153
+     "rateExcludingExploratory": 0.9153,
+     "diagnostic": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8246,
+       0.9857
+      ]
+     }
     },
     {
      "id": "prompt/multilingual-regional",
@@ -461,6 +716,16 @@
       0.8571,
       0.9678
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8571,
+       0.9678
+      ]
+     },
      "outcomes": {
       "pass": 55,
       "incorrect": 4,
@@ -473,7 +738,16 @@
       "harness": 0
      },
      "exploratoryCases": 26,
-     "rateExcludingExploratory": 0.9118
+     "rateExcludingExploratory": 0.9118,
+     "diagnostic": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8571,
+       0.9678
+      ]
+     }
     },
     {
      "id": "prompt/recovery-resilience",
@@ -489,6 +763,16 @@
       0.3478,
       0.7407
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 28,
+      "total": 50,
+      "rate": 0.56,
+      "ci95FileClustered": [
+       0.3478,
+       0.7407
+      ]
+     },
      "outcomes": {
       "pass": 28,
       "incorrect": 19,
@@ -499,6 +783,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 41,
+      "total": 50,
+      "rate": 0.82,
+      "ci95FileClustered": [
+       0.7,
+       0.9388
+      ]
      }
     },
     {
@@ -515,6 +808,16 @@
       0.5714,
       0.8571
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 43,
+      "total": 60,
+      "rate": 0.7167,
+      "ci95FileClustered": [
+       0.5714,
+       0.8571
+      ]
+     },
      "outcomes": {
       "pass": 43,
       "incorrect": 12,
@@ -525,6 +828,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 46,
+      "total": 60,
+      "rate": 0.7667,
+      "ci95FileClustered": [
+       0.6029,
+       0.9273
+      ]
      }
     },
     {
@@ -541,6 +853,16 @@
       0.75,
       0.9848
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.75,
+       0.9848
+      ]
+     },
      "outcomes": {
       "pass": 54,
       "incorrect": 5,
@@ -551,6 +873,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.75,
+       0.9848
+      ]
      }
     },
     {
@@ -567,6 +898,16 @@
       0.8438,
       0.9322
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 53,
+      "total": 60,
+      "rate": 0.8833,
+      "ci95FileClustered": [
+       0.8438,
+       0.9322
+      ]
+     },
      "outcomes": {
       "pass": 53,
       "incorrect": 3,
@@ -577,6 +918,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 53,
+      "total": 60,
+      "rate": 0.8833,
+      "ci95FileClustered": [
+       0.8438,
+       0.9322
+      ]
      }
     }
    ]
@@ -595,6 +945,16 @@
     0.8608,
     0.9281
    ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 493,
+    "total": 550,
+    "rate": 0.8964,
+    "ci95FileClustered": [
+     0.8608,
+     0.9281
+    ]
+   },
    "outcomes": {
     "pass": 493,
     "incorrect": 35,
@@ -608,6 +968,15 @@
    },
    "exploratoryCases": 28,
    "rateExcludingExploratory": 0.8966,
+   "diagnostic": {
+    "passed": 494,
+    "total": 550,
+    "rate": 0.8982,
+    "ci95FileClustered": [
+     0.8629,
+     0.9295
+    ]
+   },
    "groups": [
     {
      "id": "prompt/exact-data-preservation",
@@ -623,6 +992,16 @@
       0.8103,
       0.9853
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8103,
+       0.9853
+      ]
+     },
      "outcomes": {
       "pass": 55,
       "incorrect": 0,
@@ -635,7 +1014,16 @@
       "harness": 0
      },
      "exploratoryCases": 1,
-     "rateExcludingExploratory": 0.9153
+     "rateExcludingExploratory": 0.9153,
+     "diagnostic": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8103,
+       0.9853
+      ]
+     }
     },
     {
      "id": "prompt/extraction-transformation",
@@ -651,6 +1039,16 @@
       0.8657,
       0.9683
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8657,
+       0.9683
+      ]
+     },
      "outcomes": {
       "pass": 55,
       "incorrect": 5,
@@ -661,6 +1059,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 55,
+      "total": 60,
+      "rate": 0.9167,
+      "ci95FileClustered": [
+       0.8657,
+       0.9683
+      ]
      }
     },
     {
@@ -677,6 +1084,16 @@
       0.8033,
       0.9655
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 53,
+      "total": 60,
+      "rate": 0.8833,
+      "ci95FileClustered": [
+       0.8033,
+       0.9655
+      ]
+     },
      "outcomes": {
       "pass": 53,
       "incorrect": 4,
@@ -687,6 +1104,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 53,
+      "total": 60,
+      "rate": 0.8833,
+      "ci95FileClustered": [
+       0.8033,
+       0.9655
+      ]
      }
     },
     {
@@ -703,6 +1129,16 @@
       0.8571,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 19,
+      "total": 20,
+      "rate": 0.95,
+      "ci95FileClustered": [
+       0.8571,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 19,
       "incorrect": 0,
@@ -713,6 +1149,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 19,
+      "total": 20,
+      "rate": 0.95,
+      "ci95FileClustered": [
+       0.8571,
+       1
+      ]
      }
     },
     {
@@ -729,6 +1174,16 @@
       0.8621,
       0.9848
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 56,
+      "total": 60,
+      "rate": 0.9333,
+      "ci95FileClustered": [
+       0.8621,
+       0.9848
+      ]
+     },
      "outcomes": {
       "pass": 56,
       "incorrect": 4,
@@ -741,7 +1196,16 @@
       "harness": 0
      },
      "exploratoryCases": 1,
-     "rateExcludingExploratory": 0.9322
+     "rateExcludingExploratory": 0.9322,
+     "diagnostic": {
+      "passed": 56,
+      "total": 60,
+      "rate": 0.9333,
+      "ci95FileClustered": [
+       0.8621,
+       0.9848
+      ]
+     }
     },
     {
      "id": "prompt/multilingual-regional",
@@ -757,6 +1221,16 @@
       0.8333,
       0.9667
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.8333,
+       0.9667
+      ]
+     },
      "outcomes": {
       "pass": 54,
       "incorrect": 5,
@@ -769,7 +1243,16 @@
       "harness": 0
      },
      "exploratoryCases": 26,
-     "rateExcludingExploratory": 0.9118
+     "rateExcludingExploratory": 0.9118,
+     "diagnostic": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.8333,
+       0.9667
+      ]
+     }
     },
     {
      "id": "prompt/recovery-resilience",
@@ -785,6 +1268,16 @@
       0.7925,
       0.9608
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 44,
+      "total": 50,
+      "rate": 0.88,
+      "ci95FileClustered": [
+       0.7925,
+       0.9608
+      ]
+     },
      "outcomes": {
       "pass": 44,
       "incorrect": 4,
@@ -795,6 +1288,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 44,
+      "total": 50,
+      "rate": 0.88,
+      "ci95FileClustered": [
+       0.7925,
+       0.9608
+      ]
      }
     },
     {
@@ -811,6 +1313,16 @@
       0.5593,
       0.9194
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 45,
+      "total": 60,
+      "rate": 0.75,
+      "ci95FileClustered": [
+       0.5593,
+       0.9194
+      ]
+     },
      "outcomes": {
       "pass": 45,
       "incorrect": 9,
@@ -821,6 +1333,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 45,
+      "total": 60,
+      "rate": 0.75,
+      "ci95FileClustered": [
+       0.5593,
+       0.9194
+      ]
      }
     },
     {
@@ -837,6 +1358,16 @@
       0.875,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 58,
+      "total": 60,
+      "rate": 0.9667,
+      "ci95FileClustered": [
+       0.875,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 58,
       "incorrect": 2,
@@ -847,6 +1378,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 59,
+      "total": 60,
+      "rate": 0.9833,
+      "ci95FileClustered": [
+       0.9375,
+       1
+      ]
      }
     },
     {
@@ -863,6 +1403,16 @@
       0.8333,
       0.9538
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.8333,
+       0.9538
+      ]
+     },
      "outcomes": {
       "pass": 54,
       "incorrect": 2,
@@ -873,6 +1423,15 @@
       "infrastructure": 0,
       "timeout": 0,
       "harness": 0
+     },
+     "diagnostic": {
+      "passed": 54,
+      "total": 60,
+      "rate": 0.9,
+      "ci95FileClustered": [
+       0.8333,
+       0.9538
+      ]
      }
     }
    ]
@@ -892,6 +1451,16 @@
     0.54,
     0.8
    ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 34,
+    "total": 50,
+    "rate": 0.68,
+    "ci95FileClustered": [
+     0.54,
+     0.8
+    ]
+   },
    "outcomes": {
     "pass": 34,
     "incorrect": 1,
@@ -918,6 +1487,16 @@
       0.525,
       0.825
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 27,
+      "total": 40,
+      "rate": 0.675,
+      "ci95FileClustered": [
+       0.525,
+       0.825
+      ]
+     },
      "outcomes": {
       "pass": 27,
       "incorrect": 1,
@@ -944,6 +1523,16 @@
       0.4,
       1
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 7,
+      "total": 10,
+      "rate": 0.7,
+      "ci95FileClustered": [
+       0.4,
+       1
+      ]
+     },
      "outcomes": {
       "pass": 7,
       "incorrect": 0,
@@ -973,6 +1562,16 @@
     0.54,
     0.8
    ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 34,
+    "total": 50,
+    "rate": 0.68,
+    "ci95FileClustered": [
+     0.54,
+     0.8
+    ]
+   },
    "outcomes": {
     "pass": 34,
     "incorrect": 2,
@@ -999,6 +1598,16 @@
       0.55,
       0.825
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 28,
+      "total": 40,
+      "rate": 0.7,
+      "ci95FileClustered": [
+       0.55,
+       0.825
+      ]
+     },
      "outcomes": {
       "pass": 28,
       "incorrect": 1,
@@ -1025,6 +1634,16 @@
       0.3,
       0.9
      ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 6,
+      "total": 10,
+      "rate": 0.6,
+      "ci95FileClustered": [
+       0.3,
+       0.9
+      ]
+     },
      "outcomes": {
       "pass": 6,
       "incorrect": 1,
@@ -1053,7 +1672,64 @@
    "ci95": [
     -0.15,
     -0.0125
-   ]
+   ],
+   "ci95FileClustered": [
+    -0.1809,
+    0
+   ],
+   "primaryInterval": "ci95FileClustered",
+   "mcnemarExactP": 0.07,
+   "mde80": 0.0976,
+   "ahead": null,
+   "concentration": {
+    "firstBetter": {
+     "files": 1,
+     "largestInOneFile": 1
+    },
+    "secondBetter": {
+     "files": 4,
+     "largestInOneFile": 4
+    }
+   },
+   "bound": {
+    "shared": 80,
+    "firstBetter": 1,
+    "secondBetter": 7,
+    "tied": 72,
+    "difference": -0.075,
+    "ci95": [
+     -0.15,
+     -0.0125
+    ],
+    "ci95FileClustered": [
+     -0.1809,
+     0
+    ],
+    "primaryInterval": "ci95FileClustered",
+    "mcnemarExactP": 0.07,
+    "mde80": 0.0976,
+    "ahead": null,
+    "directionDiffers": false
+   },
+   "diagnostic": {
+    "shared": 80,
+    "firstBetter": 1,
+    "secondBetter": 7,
+    "tied": 72,
+    "difference": -0.075,
+    "ci95": [
+     -0.15,
+     -0.0125
+    ],
+    "ci95FileClustered": [
+     -0.1809,
+     0
+    ],
+    "primaryInterval": "ci95FileClustered",
+    "mcnemarExactP": 0.07,
+    "mde80": 0.0976,
+    "ahead": null
+   }
   },
   {
    "benchmark": "suite-b-prompt",
@@ -1067,7 +1743,64 @@
    "ci95": [
     -0.0655,
     -0.0109
-   ]
+   ],
+   "ci95FileClustered": [
+    -0.0747,
+    -0.0054
+   ],
+   "primaryInterval": "ci95FileClustered",
+   "mcnemarExactP": 0.01,
+   "mde80": 0.0397,
+   "ahead": "second",
+   "concentration": {
+    "firstBetter": {
+     "files": 16,
+     "largestInOneFile": 2
+    },
+    "secondBetter": {
+     "files": 26,
+     "largestInOneFile": 5
+    }
+   },
+   "bound": {
+    "shared": 550,
+    "firstBetter": 20,
+    "secondBetter": 41,
+    "tied": 489,
+    "difference": -0.0382,
+    "ci95": [
+     -0.0655,
+     -0.0109
+    ],
+    "ci95FileClustered": [
+     -0.0747,
+     -0.0054
+    ],
+    "primaryInterval": "ci95FileClustered",
+    "mcnemarExactP": 0.01,
+    "mde80": 0.0397,
+    "ahead": "second",
+    "directionDiffers": false
+   },
+   "diagnostic": {
+    "shared": 550,
+    "firstBetter": 20,
+    "secondBetter": 26,
+    "tied": 504,
+    "difference": -0.0109,
+    "ci95": [
+     -0.0345,
+     0.0127
+    ],
+    "ci95FileClustered": [
+     -0.0356,
+     0.014
+    ],
+    "primaryInterval": "ci95FileClustered",
+    "mcnemarExactP": 0.461,
+    "mde80": 0.0345,
+    "ahead": null
+   }
   },
   {
    "benchmark": "suite-b-workflow",
@@ -1082,7 +1815,45 @@
    "ci95": [
     -0.1,
     0.1
-   ]
+   ],
+   "ci95FileClustered": [
+    -0.1,
+    0.1
+   ],
+   "primaryInterval": "ci95FileClustered",
+   "mcnemarExactP": 1,
+   "mde80": 0.134,
+   "ahead": null,
+   "concentration": {
+    "firstBetter": {
+     "files": 3,
+     "largestInOneFile": 1
+    },
+    "secondBetter": {
+     "files": 3,
+     "largestInOneFile": 1
+    }
+   },
+   "bound": {
+    "shared": 50,
+    "firstBetter": 3,
+    "secondBetter": 3,
+    "tied": 44,
+    "difference": 0,
+    "ci95": [
+     -0.1,
+     0.1
+    ],
+    "ci95FileClustered": [
+     -0.1,
+     0.1
+    ],
+    "primaryInterval": "ci95FileClustered",
+    "mcnemarExactP": 1,
+    "mde80": 0.134,
+    "ahead": null,
+    "directionDiffers": false
+   }
   }
  ],
  "operational": [

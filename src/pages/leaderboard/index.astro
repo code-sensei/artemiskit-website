@@ -30,8 +30,11 @@ const coverageViews: Array<{ id: string; track?: Track; title: string; foot: str
 const coverageItems = (id: string, track?: Track) => coverageModels.map((m) => {
   const r = coverageResult(coverage!, id, m.id, track)!;
   return { id: m.id, label: m.name, short: m.name.replace(/^Gemini /, ''), slot: coverageSlot(coverage!, m.id), value: r.rate, display: pct(r.rate),
-    lo: r.ci95?.[0], hi: r.ci95?.[1], detail: `${r.passed} of ${r.total} valid, 95% interval ${pctRange(r.ci95)}` };
+    lo: r.ci95FileClustered?.[0], hi: r.ci95FileClustered?.[1], detail: `${r.passed} of ${r.total} valid, 95% interval ${pctRange(r.ci95FileClustered)}` };
 });
+/** Suite B prompt-case comparison, strict and fence-normalised, for the short reading under the table. */
+const coveragePairedB = coverage?.paired.find((p) => p.benchmark === 'suite-b-prompt');
+const signedPts = (v: number | null | undefined) => (v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)} pts`);
 const conditions: Condition[] = ['thinking-on', 'thinking-off'];
 const packIds = ['aml-transaction-review', 'public-services', 'soc-alert-triage'];
 
@@ -214,7 +217,7 @@ const description = 'Scenario-specific results for language models on versioned 
       {coverage && (
         <section class="ak-ev-section" aria-labelledby="coverage">
           <header><div>
-            <h2 id="coverage">Gemini Flash-Lite on frozen suites</h2>
+            <h2 id="coverage">Gemini Flash-Lite on frozen suites <span class="ak-status-pill new">Preliminary</span></h2>
             <p>{coverageModels.map((m) => m.attribution).join(' and ')}, tested {formatRange(coverage.evaluation.testedFrom, coverage.evaluation.testedTo)} through the
               {' '}{coverage.evaluation.endpoint.replace(/^API-hosted, /, '')}. {coverage.evaluation.settings.reasoning[0].toUpperCase() + coverage.evaluation.settings.reasoning.slice(1)};
               max tokens {coverage.evaluation.settings.maxTokens.toLocaleString('en-GB')}; temperature {coverage.evaluation.settings.temperature.promptCases} for prompt cases,
@@ -224,8 +227,8 @@ const description = 'Scenario-specific results for language models on versioned 
           <div class="ak-highlights">
             {coverageViews.map((v) => (
               <ChartCard title={v.title} href={`/reports/${coverage.evaluation.reportSlug}/`} better="higher"
-                subtitle={`${[...new Set(coverageModels.map((m) => coverageResult(coverage, v.id, m.id, v.track)!.total))].join(' / ')} valid cases per model · bars show 95% intervals`} foot={v.foot}>
-                <BarChart items={coverageItems(v.id, v.track)} max={1} ticks={[0, 0.5, 1]} label={`${v.title} pass rate with 95% intervals`} />
+                subtitle={`${[...new Set(coverageModels.map((m) => coverageResult(coverage, v.id, m.id, v.track)!.total))].join(' / ')} valid cases per model · strict score · bars show 95% intervals`} foot={v.foot}>
+                <BarChart items={coverageItems(v.id, v.track)} max={1} ticks={[0, 0.5, 1]} label={`${v.title} strict pass rate with 95% intervals`} />
               </ChartCard>
             ))}
           </div>
@@ -235,11 +238,15 @@ const description = 'Scenario-specific results for language models on versioned 
               <thead><tr><th scope="col">Model</th>{coverageViews.map((v) => <th scope="col" class="num">{v.title.replace(/^Suite /, '').replace(' · Generalisation v1, ', ' ').replace(' · Shared baseline v1', ' shared baseline')}</th>)}</tr></thead>
               <tbody>{coverageModels.map((m) => (
                 <tr><th scope="row"><span class="ak-model-cell"><span class="ak-swatch-dot" style={`background:var(--ak-series-${coverageSlot(coverage, m.id)})`}></span>{m.name}</span></th>
-                  {coverageViews.map((v) => { const r = coverageResult(coverage, v.id, m.id, v.track)!; return <td class="num">{pct(r.rate)}<small>{r.passed}/{r.total} · {pctRange(r.ci95)}</small></td>; })}</tr>
+                  {coverageViews.map((v) => { const r = coverageResult(coverage, v.id, m.id, v.track)!; return <td class="num">{pct(r.rate)}<small>{r.passed}/{r.total} · {pctRange(r.ci95FileClustered)}{r.diagnostic ? ` · fence-normalised ${pct(r.diagnostic.rate)}` : ''}</small></td>; })}</tr>
               ))}</tbody>
             </table>
           </div>
-          <p class="ak-chart-missing">Pass rate over valid responses; a tool call with arguments the fixture does not contain counts as a model failure.
+          <p class="ak-chart-missing">Strict pass rate over valid responses; a tool call with arguments the fixture does not contain counts as a model failure.
+            {coveragePairedB && coveragePairedB.diagnostic && <> Most of the Suite B prompt-case gap ({signedPts(coveragePairedB.difference)} under strict grading) comes from code fences
+              around JSON replies that otherwise pass the checks; the fence-normalised diagnostic score, which is never used for ranking, puts it at {signedPts(coveragePairedB.diagnostic.difference)}
+              {coveragePairedB.diagnostic.ahead ? '' : ', not a significant difference'}.</>}
+            {' '}Results are preliminary: one run per case, and differences are not yet confirmed by repeat runs.
             {coverage.tracks.recoverable.published ? '' : ' Recoverable-track workflow results are not included in this release.'}
             {' '}Method, per-category results and limitations are in the <a href={`/reports/${coverage.evaluation.reportSlug}/`}>report</a>;
             download the <a href={`/data/evaluations/${coverage.evaluation.id}.json`}>dataset (JSON)</a>.</p>

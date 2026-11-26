@@ -45,10 +45,17 @@ export interface Evaluation {
 }
 
 export type Track = 'strict' | 'recoverable';
+/** Fence-normalised diagnostic score: secondary, never pooled with the strict score or ranked on. */
+export interface CoverageDiagnostic extends Rate { ci95FileClustered: [number, number] | null }
 export interface CoverageRate extends Rate {
+  /** Case-clustered interval, kept for comparison. */
   ci95: [number, number] | null;
-  /** Sensitivity interval that resamples whole suite files. */
+  /** Primary interval: resamples whole suite files, so cases sharing a file move together. */
   ci95FileClustered: [number, number] | null;
+  primaryInterval: 'ci95FileClustered';
+  /** Bound rate: persistent timeouts count as failures. Equals the pass rate when there were none. */
+  bound: Rate & { ci95FileClustered: [number, number] | null };
+  diagnostic?: CoverageDiagnostic;
   outcomes: { pass: number; incorrect: number; toolFailed: number; invalidOutput: number };
   excluded: { infrastructure: number; timeout: number; harness: number };
   exploratoryCases?: number;
@@ -60,24 +67,38 @@ export interface CoverageResult extends CoverageRate {
 }
 export interface CoverageModel extends Model { attribution: string; requestedModel: string; observedModels: string[] }
 export interface CoverageSuite { id: string; name: string; cases: number; tests: string; status: 'new'; listed: false; frozen: string }
-export interface CoveragePaired {
-  benchmark: string; track?: Track; first: string; second: string; shared: number;
-  firstBetter: number; secondBetter: number; tied: number; difference: number | null; ci95: [number, number] | null;
+export interface CoveragePairedStats {
+  shared: number; firstBetter: number; secondBetter: number; tied: number; difference: number | null;
+  ci95: [number, number] | null; ci95FileClustered: [number, number] | null; primaryInterval: 'ci95FileClustered';
+  mcnemarExactP: number | null; mde80: number | null;
+  /** Set only when the primary interval excludes zero. */
+  ahead: 'first' | 'second' | null;
+}
+export interface CoveragePaired extends CoveragePairedStats {
+  benchmark: string; track?: Track; first: string; second: string;
+  concentration: Record<'firstBetter' | 'secondBetter', { files: number; largestInOneFile: number }>;
+  bound: CoveragePairedStats & { directionDiffers: boolean };
+  diagnostic?: CoveragePairedStats;
 }
 export interface CoverageEvaluation {
-  schemaVersion: 1;
+  schemaVersion: 2;
   kind: 'model-coverage';
   evaluation: {
-    id: string; reportSlug: string; title: string; published: string; testedFrom: string; testedTo: string;
+    id: string; reportSlug: string; title: string; status: 'preliminary' | 'final'; statusNote: string;
+    published: string; testedFrom: string; testedTo: string;
     endpoint: string; runsPerCase: number; dataNote: string; attribution: string; limitations: string[];
     settings: {
       maxTokens: number; temperature: { promptCases: string; workflows: string }; reasoning: string; other: string;
-      workflowFiles: number; workflowsWithTemperature: number;
+      requestTimeoutSeconds: number; workflowFiles: number; workflowsWithTemperature: number; workflowsEngineTemperature: number;
     };
   };
   method: {
-    qualityRate: string; outcomeClasses: Record<string, string>; scoring: string; grading: string;
-    operationalCompletion: string; exclusions: string[]; pairedComparison: string;
+    qualityRate: string; outcomeClasses: Record<string, string>; scoring: string; timeouts: string; boundRate: string;
+    grading: string; operationalCompletion: string; exclusions: string[]; pairedComparison: string; ranking: string;
+    diagnostic: {
+      label: string; method: string; use: string; fencedReplies: Record<string, number>;
+      passingOnlyWithoutFence: Record<string, number>; passingOnlyWithoutFenceAfterToolCalls: Record<string, number>;
+    };
     interval: { method: string; resamples: number; seed: number; sensitivity: string; note: string };
   };
   models: CoverageModel[];

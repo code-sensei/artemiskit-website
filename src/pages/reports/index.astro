@@ -14,8 +14,9 @@ const cards = [
   ...coverageEvaluations.map((e) => {
     const perModel = e.benchmarks.reduce((n, b) => n + b.cases, 0);
     return {
-      published: e.evaluation.published, href: `/reports/${e.evaluation.reportSlug}/`, kind: 'Model coverage evaluation', title: e.evaluation.title,
-      summary: `${e.models.map((m) => m.attribution).join(' and ')} on two frozen ArtemisKit suites: prompt cases and agent workflows, with 95% intervals, denominators, settings and limitations.`,
+      published: e.evaluation.published, href: `/reports/${e.evaluation.reportSlug}/`,
+      kind: e.evaluation.status === 'preliminary' ? 'Model coverage evaluation · preliminary' : 'Model coverage evaluation', title: e.evaluation.title,
+      summary: `${e.evaluation.status === 'preliminary' ? 'Preliminary results. ' : ''}${e.models.map((m) => m.attribution).join(' and ')} on two frozen ArtemisKit suites: prompt cases and agent workflows, with strict and fence-normalised scores, 95% intervals, denominators, settings and limitations.`,
       meta: [`${e.models.length}`, 'models', `${perModel.toLocaleString('en-GB')}`, 'cases per model'],
     };
   }),

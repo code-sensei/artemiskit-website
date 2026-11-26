@@ -8,7 +8,7 @@ import ModelKey from '../../components/evals/ModelKey.astro';
 import '../../styles/evals.css';
 import {
   coverageEvaluations, coverageResult, coverageSlot, pct, pctRange, formatDate, formatRange,
-  type CoverageRate, type CoveragePaired, type Track,
+  type CoverageRate, type CoveragePaired, type CoveragePairedStats, type Track,
 } from '../../lib/evals';
 
 const ev = coverageEvaluations.find((e) => e.evaluation.reportSlug === 'gemini-flash-lite-model-coverage')!;
@@ -29,13 +29,18 @@ const views: Array<{ id: string; track?: Track; title: string }> = [
 ];
 const cellFor = (id: string, model: string, track?: Track) => coverageResult(ev, id, model, track)!;
 const excludedCount = (r: CoverageRate) => r.excluded.infrastructure + r.excluded.timeout + r.excluded.harness;
+/** The primary (file-clustered) interval of a rate. */
+const ci = (r: { ci95FileClustered: [number, number] | null }) => r.ci95FileClustered;
 const barItems = (id: string, track?: Track) => ev.models.map((m) => {
   const r = cellFor(id, m.id, track);
   return {
     id: m.id, label: m.name, short: shortName(m.name), slot: coverageSlot(ev, m.id), value: r.rate, display: pct(r.rate),
-    lo: r.ci95?.[0], hi: r.ci95?.[1], detail: `${r.passed} of ${r.total} valid, 95% interval ${pctRange(r.ci95)}`,
+    lo: ci(r)?.[0], hi: ci(r)?.[1], detail: `${r.passed} of ${r.total} valid, 95% interval ${pctRange(ci(r))}`,
   };
 });
+/** Bound rates are shown only where a persistent timeout makes them differ from the pass rate. */
+const timeoutsMatter = views.some((v) => ev.models.some((m) => cellFor(v.id, m.id, v.track).excluded.timeout > 0));
+const D = ev.method.diagnostic;
 const groupRows = (id: string, track?: Track) => cellFor(id, first.id, track).groups.map((g) => ({
   label: g.label,
   bars: ev.models.map((m) => {
@@ -45,13 +50,16 @@ const groupRows = (id: string, track?: Track) => cellFor(id, first.id, track).gr
 }));
 const pairedFor = (id: string, track?: Track) => ev.paired.find((p) => p.benchmark === id && p.track === track)!;
 const pts = (v: number | null) => (v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)} pts`);
-const ptsRange = (ci: [number, number] | null) => (ci ? `${pts(ci[0])} to ${pts(ci[1])}` : '–');
-/** Plain-language reading of a paired comparison: a difference only when its interval excludes zero. */
-function reading(p: CoveragePaired): string {
-  if (!p.ci95 || p.difference == null || (p.ci95[0] <= 0 && p.ci95[1] >= 0)) return 'No clear difference';
-  const ahead = p.difference > 0 ? first : second;
-  return `${shortName(ahead.name)} ahead`;
+const ptsRange = (r: [number, number] | null) => (r ? `${pts(r[0])} to ${pts(r[1])}` : '–');
+const pValue = (p: number | null) => (p == null ? '–' : p < 0.001 ? '< 0.001' : p.toFixed(p < 0.01 ? 3 : 2));
+const mde = (v: number | null) => (v == null ? '–' : `${(v * 100).toFixed(1)} pts`);
+/** Plain-language reading: a model is ahead only when the primary paired interval excludes zero. */
+function reading(p: CoveragePairedStats): string {
+  if (!p.ahead) return 'No clear difference';
+  return `${shortName((p.ahead === 'first' ? first : second).name)} ahead`;
 }
+/** "difference −3.8 pts, 95% interval −7.5 to −0.5 pts, McNemar p = 0.010" */
+const stats = (p: CoveragePairedStats) => `paired difference ${pts(p.difference)}, 95% interval ${ptsRange(ci(p))}, McNemar p = ${pValue(p.mcnemarExactP)}`;
 const strictWorkflow = (m: string) => cellFor('suite-b-workflow', m, 'strict');
 const suiteA = (m: string) => cellFor('suite-a', m);
 const suiteB = (m: string) => cellFor('suite-b-prompt', m);
@@ -67,12 +75,30 @@ const validLabel = (id: string, track?: Track) => {
 const totalExcluded = views.reduce((n, v) => n + ev.models.reduce((k, m) => k + excludedCount(cellFor(v.id, m.id, v.track)), 0), 0);
 const casesPerModel = ev.operational.find((o) => o.model === first.id && o.track === 'strict')!.scheduled;
 const promptCases = suite('suite-a').cases + suite('suite-b-prompt').cases;
-const comparisonSentence = (label: string, p: CoveragePaired) => reading(p) === 'No clear difference'
-  ? `${label}: no clear difference (paired difference ${pts(p.difference)}, 95% interval ${ptsRange(p.ci95)}).`
-  : `${label}: ${reading(p).replace(' ahead', '')} passed more cases (paired difference ${pts(p.difference)}, 95% interval ${ptsRange(p.ci95)}).`;
+const comparisonSentence = (label: string, p: CoveragePairedStats) => !p.ahead
+  ? `${label}: no clear difference (${stats(p)}).`
+  : `${label}: ${reading(p).replace(' ahead', '')} passed more cases (${stats(p)}).`;
+/** Paired rows per suite: strict, then the diagnostic (prompt suites), then the bound (only if timeouts occurred). */
+function pairedRows(p: CoveragePaired): Array<[string, CoveragePairedStats]> {
+  const rows: Array<[string, CoveragePairedStats]> = [['Strict', p]];
+  if (p.diagnostic) rows.push(['Fence-normalised (diagnostic)', p.diagnostic]);
+  if (timeoutsMatter) rows.push(['Bound (timeouts as failures)', p.bound]);
+  return rows;
+}
+const recoveryId = 'prompt/recovery-resilience';
+const recovery = (m: string) => suiteB(m).groups.find((g) => g.id === recoveryId)!;
+const dB = pB.diagnostic!;
+/** Model with more fence-only failures (the one the diagnostic changes most). */
+const fenceModel = ev.models.reduce((a, b) => (D.passingOnlyWithoutFence[b.id] > D.passingOnlyWithoutFence[a.id] ? b : a));
+const otherModel = ev.models.find((m) => m.id !== fenceModel.id)!;
+/** Model that lost the Suite A cases and how concentrated those losses are. */
+const aLoser = pA.secondBetter >= pA.firstBetter ? first : second;
+const aLosses = aLoser.id === first.id ? pA.secondBetter : pA.firstBetter;
+const aConcentration = aLoser.id === first.id ? pA.concentration.secondBetter : pA.concentration.firstBetter;
 
 const faq = [
-  { question: `Which of the two models did better?`, answer: `Only on these suites, and only as measured here. ${comparisonSentence('Suite A', pA)} ${comparisonSentence('Suite B prompt cases', pB)} ${comparisonSentence('Strict-track workflows', pW)} Each case ran once, the data is synthetic and only text and tool use were tested, so this is not a general ranking.` },
+  { question: `Which of the two models did better?`, answer: `These results are preliminary, and they hold only for these suites as measured here. ${comparisonSentence('Suite A', pA)} ${comparisonSentence('Suite B prompt cases, strict grading', pB)} ${comparisonSentence('Strict-track workflows', pW)} Most of the Suite B gap comes from code fences around JSON replies. With one wrapping fence removed, the diagnostic difference is ${pts(dB.difference)} (95% interval ${ptsRange(ci(dB))}). Each case ran once, the data is synthetic and only text and tool use were tested, so this is not a general ranking.` },
+  { question: 'What is the fence-normalised score?', answer: `${D.method} ${D.use} It changes the result of ${D.passingOnlyWithoutFence[fenceModel.id]} ${shortName(fenceModel.name)} cases and ${D.passingOnlyWithoutFence[otherModel.id]} ${shortName(otherModel.name)} ${D.passingOnlyWithoutFence[otherModel.id] === 1 ? 'case' : 'cases'}.` },
   { question: 'Why does a tool error count against the model?', answer: 'Under the protocol, a tool call whose arguments do not exist in the fixture is the model’s own result on its first attempt. Only provider and transport failures are retried and excluded. Tool-failed results are counted separately so you can see how much of each rate they explain.' },
   { question: 'What is the difference between the strict and recoverable tracks?', answer: `The strict track is the frozen suite as authored: a tool error ends the workflow. The recoverable track runs the same ${ev.disclosures.workflowFiles} workflows with tool errors returned to the model so it can try again. The two are reported separately and never combined.` },
   { question: 'Why is there no latency or cost?', answer: 'Requests were paced to the free tier’s per-minute limits, so measured times include queueing and would not describe the model. Free-tier use has no per-request price.' },
@@ -82,24 +108,28 @@ const article = {
   author: { '@type': 'Organization', name: 'ArtemisKit' }, publisher: { '@type': 'Organization', name: 'Vorbtech Innovative Solutions' },
   about: ev.models.map((m) => m.attribution), url: new URL(`/reports/${E.reportSlug}/`, Astro.site).href,
 };
-const description = `${first.attribution} and ${second.attribution} on two frozen ArtemisKit suites: ${promptCases} prompt cases and ${ev.disclosures.workflowFiles} agent workflows each, with intervals, denominators, settings and limitations.`;
+const description = `Preliminary results: ${first.attribution} and ${second.attribution} on two frozen ArtemisKit suites, ${promptCases} prompt cases and ${ev.disclosures.workflowFiles} agent workflows each, with strict and fence-normalised scores, intervals, denominators, settings and limitations.`;
 const datasetUrl = `/data/evaluations/${E.id}.json`;
 ---
-<Layout title="Gemini Flash-Lite Model Coverage Evaluation — ArtemisKit" description={description} faq={faq}
+<Layout title="Gemini Flash-Lite Model Coverage Evaluation (Preliminary) — ArtemisKit" description={description} faq={faq}
   breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Reports', url: '/reports/' }, { name: E.title, url: `/reports/${E.reportSlug}/` }]} schema={[article]}>
   <section class="ak-ev-head"><div class="ak-wrap">
     <nav class="ak-ev-crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/reports/">Reports</a><span aria-hidden="true">/</span><span>Gemini Flash-Lite</span></nav>
-    <h1>Gemini Flash-Lite model coverage evaluation</h1>
+    <h1>Gemini Flash-Lite model coverage evaluation <span class="ak-status-pill new">Preliminary</span></h1>
     <p class="ak-answer">We ran {first.attribution} and {second.attribution} through the same {casesPerModel} scored cases:
-      {promptCases} prompt cases and {ev.disclosures.workflowFiles} agent workflows from two frozen ArtemisKit suites, graded deterministically.
-      On prompt cases, 3.5 Flash-Lite passed {pct(suiteA(first.id).rate)} of Suite A and {pct(suiteB(first.id).rate)} of Suite B; 3.1 Flash-Lite passed
-      {pct(suiteA(second.id).rate)} and {pct(suiteB(second.id).rate)}. On strict-track agent workflows {strictWorkflow(first.id).passed === strictWorkflow(second.id).passed
+      {promptCases} prompt cases and {ev.disclosures.workflowFiles} agent workflows from two frozen ArtemisKit suites, graded deterministically, one run per case.
+      Under strict grading, {shortName(first.name)} passed {pct(suiteA(first.id).rate)} of Suite A and {pct(suiteB(first.id).rate)} of Suite B prompt cases;
+      {shortName(second.name)} passed {pct(suiteA(second.id).rate)} and {pct(suiteB(second.id).rate)}. On strict-track agent workflows {strictWorkflow(first.id).passed === strictWorkflow(second.id).passed
         ? `both passed ${strictWorkflow(first.id).passed} of ${strictWorkflow(first.id).total}`
-        : `they passed ${strictWorkflow(first.id).passed} and ${strictWorkflow(second.id).passed} of ${strictWorkflow(first.id).total}`}. Every rate below carries its denominator and a 95% interval.</p>
+        : `they passed ${strictWorkflow(first.id).passed} and ${strictWorkflow(second.id).passed} of ${strictWorkflow(first.id).total}`}.
+      Most of the Suite B gap is output formatting: after tool calls, {shortName(fenceModel.name)} often wrapped JSON replies in a markdown code fence, which the strict checks reject.
+      With one wrapping fence removed, a diagnostic score rather than a ranking, the Suite B difference is {pts(dB.difference)}{dB.ahead ? '' : ' and not significant'}.
+      The Suite A gap may reflect a genuine weakness of {shortName(aLoser.name)} on bare-answer arithmetic, but it comes from one run, with {aConcentration.largestInOneFile} of
+      its {aLosses} lone failures in one file, so it is unconfirmed.</p>
   </div></section>
   <div class="ak-wrap">
     <div class="ak-status">
-      <span class="ak-pill">Model coverage evaluation</span>
+      <span class="ak-pill">Preliminary · model coverage evaluation</span>
       <span>Published <b>{formatDate(E.published)}</b></span>
       <span>Tested <b>{formatRange(E.testedFrom, E.testedTo)}</b></span>
       <span><b>{casesPerModel}</b> scored cases per model</span>
@@ -143,7 +173,8 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
 
     <section class="ak-ev-section" aria-labelledby="results">
       <header><div><h2 id="results">Results by suite</h2>
-        <p>Pass rate over valid model responses, with the 95% interval drawn on each bar. Compare only within one chart: the suites differ in what they test and how hard they are.</p></div></header>
+        <p>Strict pass rate over valid model responses, with the 95% interval drawn on each bar. Intervals resample whole suite files, because cases in one file share
+          instructions and fixtures. Compare only within one chart: the suites differ in what they test and how hard they are.</p></div></header>
       <ModelKey list={key} />
       <div class="ak-highlights">
         {views.map((v) => (
@@ -157,23 +188,29 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
       <div class="ak-table-wrap">
         <table class="ak-table">
           <caption class="sr-only">Results by suite, outcome counts and denominators</caption>
-          <thead><tr><th scope="col">Suite</th><th scope="col">Model</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">95% interval</th>
-            <th scope="col" class="num">Passed / valid</th><th scope="col" class="num">Incorrect</th><th scope="col" class="num">Tool failed</th><th scope="col" class="num">Invalid output</th><th scope="col" class="num">Excluded</th></tr></thead>
+          <thead><tr><th scope="col">Suite</th><th scope="col">Model</th><th scope="col" class="num">Strict pass rate</th><th scope="col" class="num">95% interval</th>
+            <th scope="col" class="num">Passed / valid</th><th scope="col" class="num">Fence-normalised (diagnostic)</th>{timeoutsMatter && <th scope="col" class="num">Bound rate</th>}
+            <th scope="col" class="num">Incorrect</th><th scope="col" class="num">Tool failed</th><th scope="col" class="num">Invalid output</th><th scope="col" class="num">Excluded</th></tr></thead>
           <tbody>{views.flatMap((v) => ev.models.map((m, i) => { const r = cellFor(v.id, m.id, v.track); return (
             <tr>{i === 0 ? <th scope="rowgroup" rowspan={ev.models.length}>{v.title}</th> : null}
               <td><span class="ak-model-cell"><span class="ak-swatch-dot" style={`background:var(--ak-series-${coverageSlot(ev, m.id)})`}></span>{shortName(m.name)}</span></td>
-              <td class="num">{pct(r.rate)}</td><td class="num">{pctRange(r.ci95)}</td><td class="num">{r.passed} / {r.total}</td>
+              <td class="num">{pct(r.rate)}</td><td class="num">{pctRange(ci(r))}</td><td class="num">{r.passed} / {r.total}</td>
+              <td class="num">{r.diagnostic ? <>{pct(r.diagnostic.rate)}<small>{r.diagnostic.passed}/{r.diagnostic.total}</small></> : 'Not applicable'}</td>
+              {timeoutsMatter && <td class="num">{pct(r.bound.rate)}<small>{r.bound.passed}/{r.bound.total}</small></td>}
               <td class="num">{r.outcomes.incorrect}</td><td class="num">{r.outcomes.toolFailed}</td><td class="num">{r.outcomes.invalidOutput}</td><td class="num">{excludedCount(r)}</td></tr>
           ); }))}</tbody>
         </table>
       </div>
-      <p class="ak-chart-missing">Valid = passed + incorrect + tool failed + invalid output. Excluded counts provider, transport and harness failures that never produced a valid
-        result{totalExcluded === 0 ? '; there were none after retries' : ''}. Every scheduled case has a valid result for both models ({casesPerModel} of {casesPerModel}).</p>
+      <p class="ak-chart-missing">Valid = passed + incorrect + tool failed + invalid output. Excluded counts provider, transport and harness failures, and persistent timeouts, that never
+        produced a valid result{totalExcluded === 0 ? '; there were none after retries' : ''}. Every scheduled case has a valid result for both models ({casesPerModel} of {casesPerModel}).
+        {timeoutsMatter ? ` The bound rate counts persistent timeouts as failures.` : ` No case ended in a persistent timeout, so the bound rate, which counts timeouts as failures, equals the strict pass rate everywhere.`}
+        The fence-normalised score is diagnostic only: it is never combined with the strict score or used to rank the models. Workflows are graded on final tool state, so it does not apply to them.</p>
     </section>
 
     <section class="ak-ev-section" aria-labelledby="categories">
       <header><div><h2 id="categories">Results by category</h2>
-        <p>Each suite directory is a category. Small categories have wide intervals; read differences of a case or two as noise.</p></div></header>
+        <p>Each suite directory is a category. Small categories have wide intervals; read differences of a case or two as noise. Where the fence-normalised
+          diagnostic differs from the strict result, it is shown under the strict rate.</p></div></header>
       <ModelKey list={key} />
       <ChartCard wide title={`${suite('suite-b-prompt').name} by category`} subtitle="Cases passed out of valid cases, one run per case" better="higher">
         <GroupBars rows={groupRows('suite-b-prompt')} label="Suite B prompt cases, pass rate by category" />
@@ -187,7 +224,7 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
             ...cellFor(v.id, first.id, v.track).groups.map((g) => (
               <tr><th scope="row">{g.label}{g.exploratoryCases ? ' *' : ''}</th>
                 {ev.models.map((m) => { const c = cellFor(v.id, m.id, v.track).groups.find((x) => x.id === g.id)!; return (
-                  <><td class="num">{pct(c.rate)}<small>{c.passed}/{c.total}</small></td><td class="num">{pctRange(c.ci95)}</td></>
+                  <><td class="num">{pct(c.rate)}<small>{c.passed}/{c.total}{c.diagnostic && c.diagnostic.passed !== c.passed ? ` · fence-normalised ${pct(c.diagnostic.rate)}` : ''}</small></td><td class="num">{pctRange(ci(c))}</td></>
                 ); })}</tr>
             )),
           ])}</tbody>
@@ -202,17 +239,50 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
     <section class="ak-ev-section" aria-labelledby="paired">
       <header><div><h2 id="paired">Case-by-case comparison</h2>
         <p>Both models ran the same cases, so each case can be compared directly. The difference is {shortName(first.name)} minus {shortName(second.name)}, in percentage points of pass rate,
-          with a 95% interval. A difference is called only when its interval excludes zero.</p></div></header>
+          with a 95% interval that resamples whole suite files and McNemar’s exact p-value on the cases only one model passed. A model is called ahead only when the interval excludes zero.
+          “Detectable” is the smallest difference this comparison had an 80% chance of detecting; smaller true differences can go unseen.</p></div></header>
       <div class="ak-table-wrap">
         <table class="ak-table">
-          <caption class="sr-only">Paired per-case comparison</caption>
-          <thead><tr><th scope="col">Suite</th><th scope="col" class="num">Shared cases</th><th scope="col" class="num">Only {shortName(first.name)} passed</th>
-            <th scope="col" class="num">Only {shortName(second.name)} passed</th><th scope="col" class="num">Same outcome</th><th scope="col" class="num">Difference</th><th scope="col" class="num">95% interval</th><th scope="col">Reading</th></tr></thead>
-          <tbody>{views.map((v) => { const p = pairedFor(v.id, v.track); return (
-            <tr><th scope="row">{v.title}</th><td class="num">{p.shared}</td><td class="num">{p.firstBetter}</td><td class="num">{p.secondBetter}</td>
-              <td class="num">{p.tied}</td><td class="num">{pts(p.difference)}</td><td class="num">{ptsRange(p.ci95)}</td><td>{reading(p)}</td></tr>
-          ); })}</tbody>
+          <caption class="sr-only">Paired per-case comparison, strict and fence-normalised</caption>
+          <thead><tr><th scope="col">Suite</th><th scope="col">Score</th><th scope="col" class="num">Shared cases</th><th scope="col" class="num">Only {shortName(first.name)} passed</th>
+            <th scope="col" class="num">Only {shortName(second.name)} passed</th><th scope="col" class="num">Difference</th><th scope="col" class="num">95% interval</th>
+            <th scope="col" class="num">McNemar p</th><th scope="col" class="num">Detectable</th><th scope="col">Reading</th></tr></thead>
+          <tbody>{views.flatMap((v) => { const p = pairedFor(v.id, v.track); const rows = pairedRows(p); return rows.map(([label, s], i) => (
+            <tr>{i === 0 ? <th scope="rowgroup" rowspan={rows.length}>{v.title}</th> : null}<td>{label}</td><td class="num">{s.shared}</td><td class="num">{s.firstBetter}</td><td class="num">{s.secondBetter}</td>
+              <td class="num">{pts(s.difference)}</td><td class="num">{ptsRange(ci(s))}</td><td class="num">{pValue(s.mcnemarExactP)}</td><td class="num">{mde(s.mde80)}</td>
+              <td>{reading(s)}{label.startsWith('Fence') ? ' (diagnostic only)' : ''}{label.startsWith('Bound') && p.bound.directionDiffers ? ' · differs from strict' : ''}</td></tr>
+          )); })}</tbody>
         </table>
+      </div>
+    </section>
+
+    <section class="ak-ev-section" aria-labelledby="reading">
+      <header><div><h2 id="reading">What the differences mean</h2>
+        <p>Read these as preliminary. Each case ran once, so none of the differences below has been confirmed by repeat runs.</p></div></header>
+      <div class="ak-two">
+        <div class="ak-ev-prose">
+          <h3>Suite B prompt cases: mostly a formatting artefact</h3>
+          <p>Under strict grading, {comparisonSentence('Suite B prompt cases', pB).replace(/^Suite B prompt cases: /, '')} Most of that gap is how replies were formatted, not what they said.
+            Across all prompt cases, {shortName(fenceModel.name)} wrapped {D.fencedReplies[fenceModel.id]} replies in a markdown code fence, against {D.fencedReplies[otherModel.id]} for {shortName(otherModel.name)}.
+            The strict “reply with only JSON” checks reject a fenced reply in most categories. The fence alone caused {D.passingOnlyWithoutFence[fenceModel.id]} of {shortName(fenceModel.name)}’s
+            failures ({D.passingOnlyWithoutFenceAfterToolCalls[fenceModel.id]} in replies that followed tool calls) and {D.passingOnlyWithoutFence[otherModel.id]} of {shortName(otherModel.name)}’s.</p>
+          <p>With one wrapping fence removed, the Suite B prompt-case result is {pct(suiteB(first.id).diagnostic!.rate)} for {shortName(first.name)} and {pct(suiteB(second.id).diagnostic!.rate)} for
+            {' '}{shortName(second.name)}: {stats(dB)}. {dB.ahead ? 'The difference remains.' : 'That difference is not significant.'} In Recovery and resilience, the category most affected,
+            {' '}{ev.models.map((m) => recovery(m.id).diagnostic!.passed === recovery(m.id).passed
+              ? `${shortName(m.name)} stays at ${pct(recovery(m.id).rate)}`
+              : `${shortName(m.name)} goes from ${pct(recovery(m.id).rate)} strict to ${pct(recovery(m.id).diagnostic!.rate)} fence-normalised`).join('; ')}.</p>
+          <p>A fenced reply is still a real integration cost when a program parses the raw reply. That is why the strict score remains the result of record.</p>
+        </div>
+        <div class="ak-ev-prose">
+          <h3>Suite A: possible, unconfirmed</h3>
+          <p>{shortName(aLoser.name)} failed {aLosses} Suite A cases that {shortName((aLoser.id === first.id ? second : first).name)} passed, and passed {aLoser.id === first.id ? pA.firstBetter : pA.secondBetter} that it failed:
+            {' '}{stats(pA)}. The interval includes zero, so neither model is called ahead. Removing code fences changes none of these results.
+            {aConcentration.largestInOneFile} of the {aLosses} come from one file of business-arithmetic questions that ask for a bare answer, so this may be a genuine weakness on
+            bare-answer arithmetic. It rests on one run and is concentrated in one file, so it is unconfirmed. This comparison could only detect a difference of about {mde(pA.mde80)}.</p>
+          <h3>Strict-track workflows: level</h3>
+          <p>{comparisonSentence('Workflows', pW).replace(/^Workflows: /, '')[0].toUpperCase() + comparisonSentence('Workflows', pW).replace(/^Workflows: /, '').slice(1)}
+            {' '}With {pW.shared} workflows, only a difference of about {mde(pW.mde80)} or more was detectable.</p>
+        </div>
       </div>
     </section>
 
@@ -253,13 +323,17 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
             <li><b>Excluded.</b> {ev.method.outcomeClasses.excluded}</li>
           </ul>
           <p>{ev.method.scoring}</p>
+          <p><b>Timeouts.</b> {ev.method.timeouts} Bound rate = {ev.method.boundRate}</p>
           <p>Operational completion: {ev.method.operationalCompletion}</p>
         </div>
         <div class="ak-ev-prose">
           <h3>Grading and uncertainty</h3>
           <p>{ev.method.grading}</p>
           <p>{ev.method.interval.method} {ev.method.interval.resamples.toLocaleString('en-GB')} resamples, seed {ev.method.interval.seed}. {ev.method.interval.note}
-            The dataset also carries a file-clustered interval as a sensitivity check.</p>
+            The dataset also carries the case-clustered interval for comparison.</p>
+          <p><b>Paired comparisons.</b> {ev.method.pairedComparison} {ev.method.ranking}</p>
+          <h3>{D.label}</h3>
+          <p>{D.method} {D.use}</p>
           <h3>Suites</h3>
           <ul>{ev.benchmarks.map((b) => <li><b>{b.name}</b> ({b.cases} cases). {b.tests}</li>)}</ul>
           <p>Suite A was assembled for this programme from cases in the earlier Ling evaluation; Suite B was written for it. Both were frozen on {formatDate(ev.benchmarks[0].frozen)}, before any scored run. {ev.method.exclusions.join(' ')}</p>
