@@ -1,8 +1,25 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import '../../styles/evals.css';
-import { evaluations, modelName, formatDate } from '../../lib/evals';
-const description = 'ArtemisKit evaluation reports: model regression and assurance findings with method, confirmed results, reproductions and limitations.';
+import { evaluations, coverageEvaluations, modelName, formatDate } from '../../lib/evals';
+const description = 'ArtemisKit evaluation reports: model regression and model coverage findings with method, results, denominators, reproductions and limitations.';
+
+/** One card per report, newest first, across both evaluation kinds. */
+const cards = [
+  ...evaluations.map((e) => ({
+    published: e.evaluation.published, href: `/reports/${e.evaluation.reportSlug}/`, kind: 'Model regression evaluation', title: e.evaluation.title,
+    summary: `${modelName(e.evaluation.subject)} compared with ${e.models.filter((m) => m.id !== e.evaluation.subject).map((m) => m.name).join(' and ')} on agent and data-pipeline workflows. ${e.findings.length} confirmed regressions, with the areas that improved.`,
+    meta: [`${e.models.length}`, 'models', `${e.evaluation.requests.toLocaleString('en-GB')}`, 'requests'],
+  })),
+  ...coverageEvaluations.map((e) => {
+    const perModel = e.benchmarks.reduce((n, b) => n + b.cases, 0);
+    return {
+      published: e.evaluation.published, href: `/reports/${e.evaluation.reportSlug}/`, kind: 'Model coverage evaluation', title: e.evaluation.title,
+      summary: `${e.models.map((m) => m.attribution).join(' and ')} on two frozen ArtemisKit suites: prompt cases and agent workflows, with 95% intervals, denominators, settings and limitations.`,
+      meta: [`${e.models.length}`, 'models', `${perModel.toLocaleString('en-GB')}`, 'cases per model'],
+    };
+  }),
+].sort((a, b) => b.published.localeCompare(a.published));
 ---
 <Layout title="Reports: Model Evaluation Findings — ArtemisKit" description={description}
   breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Reports', url: '/reports/' }]}>
@@ -10,23 +27,22 @@ const description = 'ArtemisKit evaluation reports: model regression and assuran
     <nav class="ak-ev-crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Reports</span></nav>
     <h1>Evaluation reports</h1>
     <p class="ak-answer">ArtemisKit reports explain what an evaluation found, how it was measured and what it cannot show.
-      Each one lists confirmed regressions and improvements, gives single-request reproductions, and links to the
-      benchmark data behind every number. A downloadable PDF accompanies each report.</p>
+      Each one states its settings, sample sizes and limitations, and links to the dataset behind every number.
+      Regression reports also list confirmed regressions with single-request reproductions and a downloadable PDF.</p>
   </div></section>
   <div class="ak-wrap">
     <section class="ak-ev-section" aria-labelledby="latest">
       <header><div><h2 id="latest">Published reports</h2></div></header>
       <div class="ak-cards">
-        {evaluations.map((e) => (
-          <a class="ak-card-link" href={`/reports/${e.evaluation.reportSlug}/`}>
-            <span class="ak-status-pill">Model regression evaluation</span>
-            <h3>{e.evaluation.title}</h3>
-            <p>{modelName(e.evaluation.subject)} compared with {e.models.filter((m) => m.id !== e.evaluation.subject).map((m) => m.name).join(' and ')} on agent and data-pipeline workflows.
-              {e.findings.length} confirmed regressions, with the areas that improved.</p>
+        {cards.map((c) => (
+          <a class="ak-card-link" href={c.href}>
+            <span class="ak-status-pill">{c.kind}</span>
+            <h3>{c.title}</h3>
+            <p>{c.summary}</p>
             <div class="ak-meta-row">
-              <span>Published <b>{formatDate(e.evaluation.published)}</b></span>
-              <span><b>{e.models.length}</b> models</span>
-              <span><b>{e.evaluation.requests.toLocaleString('en-GB')}</b> requests</span>
+              <span>Published <b>{formatDate(c.published)}</b></span>
+              <span><b>{c.meta[0]}</b> {c.meta[1]}</span>
+              <span><b>{c.meta[2]}</b> {c.meta[3]}</span>
             </div>
           </a>
         ))}

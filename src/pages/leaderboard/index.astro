@@ -8,10 +8,30 @@ import ModelKey from '../../components/evals/ModelKey.astro';
 import '../../styles/evals.css';
 import {
   evaluations, models, benchmarks, result, ops, seriesSlot, pct, seconds, conditionLabel, formatDate,
-  type Condition,
+  coverageEvaluations, coverageResult, coverageSlot, pctRange, formatRange,
+  type Condition, type Track,
 } from '../../lib/evals';
 
 const latest = evaluations[0];
+const coverage = coverageEvaluations[0];
+/** Newest report across both evaluation kinds, for the status bar link. */
+const newestReport = [latest.evaluation, ...(coverage ? [coverage.evaluation] : [])]
+  .sort((a, b) => b.published.localeCompare(a.published))[0];
+const coverageModels = coverage?.models ?? [];
+const coverageSuites = coverage?.benchmarks ?? [];
+const coverageViews: Array<{ id: string; track?: Track; title: string; foot: string }> = coverage ? [
+  { id: 'suite-a', title: coverageSuites.find((b) => b.id === 'suite-a')!.name, foot: 'Prompt cases carried over from the Ling evaluation.' },
+  { id: 'suite-b-prompt', title: coverageSuites.find((b) => b.id === 'suite-b-prompt')!.name, foot: 'Fresh prompt cases in ten categories.' },
+  { id: 'suite-b-workflow', track: 'strict', title: `${coverageSuites.find((b) => b.id === 'suite-b-workflow')!.name} · strict`, foot: 'A tool error ends the workflow.' },
+  ...(coverage.tracks.recoverable.published
+    ? [{ id: 'suite-b-workflow', track: 'recoverable' as Track, title: `${coverageSuites.find((b) => b.id === 'suite-b-workflow')!.name} · recoverable`, foot: 'Tool errors are returned to the model.' }]
+    : []),
+] : [];
+const coverageItems = (id: string, track?: Track) => coverageModels.map((m) => {
+  const r = coverageResult(coverage!, id, m.id, track)!;
+  return { id: m.id, label: m.name, short: m.name.replace(/^Gemini /, ''), slot: coverageSlot(coverage!, m.id), value: r.rate, display: pct(r.rate),
+    lo: r.ci95?.[0], hi: r.ci95?.[1], detail: `${r.passed} of ${r.total} valid, 95% interval ${pctRange(r.ci95)}` };
+});
 const conditions: Condition[] = ['thinking-on', 'thinking-off'];
 const packIds = ['aml-transaction-review', 'public-services', 'soc-alert-triage'];
 
@@ -59,7 +79,7 @@ const faq = [
   { question: 'What does a leaderboard entry mean?', answer: 'An entry is one model, under one declared condition, on one versioned scenario set. It reports the share of runs that passed deterministic checks, the sample size and the settings. It describes that scenario only and does not establish a universal best or safest model.' },
   { question: 'Is this a universal model ranking?', answer: 'No. Each chart orders models within a single benchmark and condition. Results from different benchmarks, settings or sample sizes should not be combined into one score, and ArtemisKit does not publish an overall index.' },
   { question: 'How are results graded?', answer: 'Every check is deterministic: regular expressions, JSON Schema constraints, tool-trace rules and tool fixtures that only answer exact arguments. No model grades another model. Transport failures such as rate limits are retried and never counted as model failures.' },
-  { question: 'Why are only Ling models listed?', answer: `The leaderboard starts with the ${latest.evaluation.title.toLowerCase()} published on ${formatDate(latest.evaluation.published)}. More models are added as each evaluation completes and its methodology and limitations are published alongside the results.` },
+  { question: 'Which models are listed?', answer: `Ling-3.0-flash, Ling-3.1-flash and Ling-3.2-flash from the ${latest.evaluation.title} (${formatDate(latest.evaluation.published)})${coverage ? `, and ${coverageModels.map((m) => m.attribution).join(' and ')} from the ${coverage.evaluation.title} (${formatDate(coverage.evaluation.published)})` : ''}. The two evaluations use different suites and settings, so compare models only within the same chart. Models are added as each evaluation completes and its method and limitations are published with the results.` },
   { question: 'Can I have my model or AI system evaluated?', answer: 'Yes. Request an AI Assurance assessment through the apply page. Every check runs as an ArtemisKit scenario, so results can be reproduced and rerun on later releases.' },
 ];
 
@@ -69,10 +89,10 @@ const dataset = {
   description: 'Pass rates and operational measurements for language models on versioned ArtemisKit scenarios, graded deterministically, with settings and limitations stated per evaluation.',
   url: new URL('/leaderboard/', Astro.site).href,
   creator: { '@type': 'Organization', name: 'Vorbtech Innovative Solutions', url: 'https://www.vorbtech.com.ng/' },
-  datePublished: latest.evaluation.published,
-  temporalCoverage: latest.evaluation.testedOn,
-  variableMeasured: ['pass rate', 'median latency', 'mean completion tokens', 'first-try transport error rate'],
-  distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: new URL(`/data/evaluations/${latest.evaluation.id}.json`, Astro.site).href }],
+  datePublished: newestReport.published,
+  variableMeasured: ['pass rate', '95% interval', 'median latency', 'mean completion tokens', 'first-try transport error rate'],
+  distribution: [latest.evaluation.id, ...(coverage ? [coverage.evaluation.id] : [])].map((id) => (
+    { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: new URL(`/data/evaluations/${id}.json`, Astro.site).href })),
 };
 const description = 'Scenario-specific results for language models on versioned ArtemisKit benchmarks: pass rates, latency and token use, graded deterministically, with settings and limitations beside every result.';
 ---
@@ -89,19 +109,18 @@ const description = 'Scenario-specific results for language models on versioned 
 
     <div class="ak-wrap">
       <div class="ak-status">
-        <span class="ak-pill">{evaluations.length} published evaluation{evaluations.length === 1 ? '' : 's'}</span>
-        <span><b>{models.length}</b> models</span>
-        <span><b>{benchmarks.length}</b> benchmarks</span>
-        <span><b>{latest.evaluation.requests.toLocaleString('en-GB')}</b> API requests</span>
-        <span>Tested <b>{formatDate(latest.evaluation.testedOn)}</b></span>
-        <a href={`/reports/${latest.evaluation.reportSlug}/`}>Read the latest report →</a>
+        <span class="ak-pill">{evaluations.length + coverageEvaluations.length} published evaluation{evaluations.length + coverageEvaluations.length === 1 ? '' : 's'}</span>
+        <span><b>{models.length + coverageModels.length}</b> models</span>
+        <span><b>{benchmarks.length + coverageSuites.length}</b> benchmarks and suites</span>
+        <a href={`/reports/${newestReport.reportSlug}/`}>Read the latest report →</a>
       </div>
 
       <section class="ak-ev-section" aria-labelledby="highlights">
         <header>
           <div>
             <h2 id="highlights">Highlights</h2>
-            <p>Pass rates on each benchmark, then speed and token use. Bars are ordered within each chart.</p>
+            <p>From the <a href={`/reports/${latest.evaluation.reportSlug}/`}>{latest.evaluation.title.replace(/ evaluation$/, '')}</a> evaluation, tested {formatDate(latest.evaluation.testedOn)}
+              ({latest.evaluation.requests.toLocaleString('en-GB')} API requests). Pass rates on each benchmark, then speed and token use. Bars are ordered within each chart.</p>
           </div>
           <fieldset class="ak-cond"><legend class="sr-only">Condition</legend>
             <input type="radio" name="cond" id="cond-on" checked /><label for="cond-on">Thinking on</label>
@@ -155,7 +174,7 @@ const description = 'Scenario-specific results for language models on versioned 
       <section class="ak-ev-section" aria-labelledby="compare">
         <header><div>
           <h2 id="compare">Compare models</h2>
-          <p>Every measured value for the selected condition. Select a column heading to sort.</p>
+          <p>Every measured value from the Ling regression evaluation for the selected condition. Select a column heading to sort.</p>
         </div></header>
         {conditions.map((c) => (
           <div class="ak-table-wrap" data-cond={c}>
@@ -192,6 +211,41 @@ const description = 'Scenario-specific results for language models on versioned 
           Download the <a href={`/data/evaluations/${latest.evaluation.id}.json`}>full dataset (JSON)</a>.</p>
       </section>
 
+      {coverage && (
+        <section class="ak-ev-section" aria-labelledby="coverage">
+          <header><div>
+            <h2 id="coverage">Gemini Flash-Lite on frozen suites</h2>
+            <p>{coverageModels.map((m) => m.attribution).join(' and ')}, tested {formatRange(coverage.evaluation.testedFrom, coverage.evaluation.testedTo)} through the
+              {' '}{coverage.evaluation.endpoint.replace(/^API-hosted, /, '')}. {coverage.evaluation.settings.reasoning[0].toUpperCase() + coverage.evaluation.settings.reasoning.slice(1)};
+              max tokens {coverage.evaluation.settings.maxTokens.toLocaleString('en-GB')}; temperature {coverage.evaluation.settings.temperature.promptCases} for prompt cases,
+              {' '}{coverage.evaluation.settings.temperature.workflows}. One run per case, synthetic data, deterministic grading. These suites and settings differ from the Ling evaluation, so do not compare across the two.</p>
+          </div></header>
+          <ModelKey list={coverageModels.map((m) => ({ id: m.id, name: m.name, providerName: m.providerName, slot: coverageSlot(coverage, m.id) }))} />
+          <div class="ak-highlights">
+            {coverageViews.map((v) => (
+              <ChartCard title={v.title} href={`/reports/${coverage.evaluation.reportSlug}/`} better="higher"
+                subtitle={`${[...new Set(coverageModels.map((m) => coverageResult(coverage, v.id, m.id, v.track)!.total))].join(' / ')} valid cases per model · bars show 95% intervals`} foot={v.foot}>
+                <BarChart items={coverageItems(v.id, v.track)} max={1} ticks={[0, 0.5, 1]} label={`${v.title} pass rate with 95% intervals`} />
+              </ChartCard>
+            ))}
+          </div>
+          <div class="ak-table-wrap">
+            <table class="ak-table">
+              <caption class="sr-only">Gemini Flash-Lite results with denominators and intervals</caption>
+              <thead><tr><th scope="col">Model</th>{coverageViews.map((v) => <th scope="col" class="num">{v.title.replace(/^Suite /, '').replace(' · Generalisation v1, ', ' ').replace(' · Shared baseline v1', ' shared baseline')}</th>)}</tr></thead>
+              <tbody>{coverageModels.map((m) => (
+                <tr><th scope="row"><span class="ak-model-cell"><span class="ak-swatch-dot" style={`background:var(--ak-series-${coverageSlot(coverage, m.id)})`}></span>{m.name}</span></th>
+                  {coverageViews.map((v) => { const r = coverageResult(coverage, v.id, m.id, v.track)!; return <td class="num">{pct(r.rate)}<small>{r.passed}/{r.total} · {pctRange(r.ci95)}</small></td>; })}</tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p class="ak-chart-missing">Pass rate over valid responses; a tool call with arguments the fixture does not contain counts as a model failure.
+            {coverage.tracks.recoverable.published ? '' : ' Recoverable-track workflow results are not included in this release.'}
+            {' '}Method, per-category results and limitations are in the <a href={`/reports/${coverage.evaluation.reportSlug}/`}>report</a>;
+            download the <a href={`/data/evaluations/${coverage.evaluation.id}.json`}>dataset (JSON)</a>.</p>
+        </section>
+      )}
+
       <section class="ak-ev-section" aria-labelledby="meaning">
         <header><div><h2 id="meaning">How to read these results</h2></div></header>
         <div class="ak-two">
@@ -207,8 +261,9 @@ const description = 'Scenario-specific results for language models on versioned 
             </ul>
           </div>
           <div class="ak-ev-prose">
-            <h3>Current scope</h3>
+            <h3>Scope of the Ling regression evaluation</h3>
             <ul>{latest.evaluation.limitations.map((l) => <li>{l}</li>)}</ul>
+            {coverage && <p>The Gemini Flash-Lite limitations, including one run per case and the strict-track case-reference issue, are listed in its <a href={`/reports/${coverage.evaluation.reportSlug}/`}>report</a>.</p>}
             <p>Browse the <a href="/benchmarks/">benchmarks</a>, read the <a href="/reports/">reports</a>, or see the
               <a href="/docs/workflows/outcomes/">outcome verification guide</a> and <a href="/docs/reference/reproducible-evidence/">reproducibility guide</a>.</p>
           </div>

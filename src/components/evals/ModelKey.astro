@@ -1,10 +1,14 @@
 ---
-/** Legend: model identity colours, always paired with the model name. */
+/**
+ * Legend: model identity colours, always paired with the model name. Pass `list` to show models
+ * outside the regression evaluations (model-coverage entries carry their own slots).
+ */
 import { models, seriesSlot } from '../../lib/evals';
-interface Props { ids?: string[] }
-const { ids } = Astro.props;
-const shown = ids ? models.filter((m) => ids.includes(m.id)) : models;
+interface Entry { id: string; name: string; providerName: string; slot: number }
+interface Props { ids?: string[]; list?: Entry[] }
+const { ids, list } = Astro.props;
+const shown: Entry[] = list ?? (ids ? models.filter((m) => ids.includes(m.id)) : models).map((m) => ({ ...m, slot: seriesSlot(m.id) }));
 ---
 <ul class="ak-model-key" aria-label="Model colours">
-  {shown.map((m) => <li><span class="ak-swatch-dot" style={`background:var(--ak-series-${seriesSlot(m.id)})`}></span>{m.name}<small>{m.providerName}</small></li>)}
+  {shown.map((m) => <li><span class="ak-swatch-dot" style={`background:var(--ak-series-${m.slot})`}></span>{m.name}<small>{m.providerName}</small></li>)}
 </ul>

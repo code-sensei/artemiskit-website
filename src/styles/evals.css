@@ -5,6 +5,9 @@
   --ak-series-1: #1baf7a;
   --ak-series-2: #2a78d6;
   --ak-series-3: #eb6834;
+  /* Model-coverage models (never plotted with series 1–3). */
+  --ak-series-4: #6250d6;
+  --ak-series-5: #d55181;
   --ak-card: #fbfaf6;
   --ak-high: #b42318;
   --ak-medium: #a35a00;
@@ -14,6 +17,8 @@
   --ak-series-1: #199e70;
   --ak-series-2: #3987e5;
   --ak-series-3: #d95926;
+  --ak-series-4: #9085e9;
+  --ak-series-5: #d55181;
   --ak-card: #151c20;
   --ak-high: #f2867c;
   --ak-medium: #e8b45a;
@@ -72,6 +77,7 @@
 .ak-chart .ak-rowlabel { font-size: 13px; }
 .ak-chart .ak-pointlabel { font-size: 12px; font-weight: 600; }
 .ak-chart .ak-dot-ring { stroke: var(--ak-card); stroke-width: 2; }
+.ak-chart .ak-ci line { stroke: var(--ak-ink); stroke-width: 1.5; opacity: .7; }
 .ak-chart .ak-bar:hover path, .ak-chart .ak-point:hover circle { filter: brightness(1.12); }
 .ak-chart-missing { font-size: 12px; color: var(--ak-muted); margin-top: 4px; }
 

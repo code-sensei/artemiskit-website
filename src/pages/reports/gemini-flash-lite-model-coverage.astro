@@ -1,0 +1,281 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Faq from '../../components/Faq.astro';
+import BarChart from '../../components/evals/BarChart.astro';
+import GroupBars from '../../components/evals/GroupBars.astro';
+import ChartCard from '../../components/evals/ChartCard.astro';
+import ModelKey from '../../components/evals/ModelKey.astro';
+import '../../styles/evals.css';
+import {
+  coverageEvaluations, coverageResult, coverageSlot, pct, pctRange, formatDate, formatRange,
+  type CoverageRate, type CoveragePaired, type Track,
+} from '../../lib/evals';
+
+const ev = coverageEvaluations.find((e) => e.evaluation.reportSlug === 'gemini-flash-lite-model-coverage')!;
+const E = ev.evaluation;
+const S = E.settings;
+const [first, second] = ev.models;
+const shortName = (name: string) => name.replace(/^Gemini /, '');
+const key = ev.models.map((m) => ({ id: m.id, name: m.name, providerName: m.providerName, slot: coverageSlot(ev, m.id) }));
+const suite = (id: string) => ev.benchmarks.find((b) => b.id === id)!;
+const recoverable = ev.tracks.recoverable;
+
+/** Suite views shown on this page: prompt suites, then workflows per published track. */
+const views: Array<{ id: string; track?: Track; title: string }> = [
+  { id: 'suite-a', title: suite('suite-a').name },
+  { id: 'suite-b-prompt', title: suite('suite-b-prompt').name },
+  { id: 'suite-b-workflow', track: 'strict', title: `${suite('suite-b-workflow').name} · strict track` },
+  ...(recoverable.published ? [{ id: 'suite-b-workflow', track: 'recoverable' as Track, title: `${suite('suite-b-workflow').name} · recoverable track` }] : []),
+];
+const cellFor = (id: string, model: string, track?: Track) => coverageResult(ev, id, model, track)!;
+const excludedCount = (r: CoverageRate) => r.excluded.infrastructure + r.excluded.timeout + r.excluded.harness;
+const barItems = (id: string, track?: Track) => ev.models.map((m) => {
+  const r = cellFor(id, m.id, track);
+  return {
+    id: m.id, label: m.name, short: shortName(m.name), slot: coverageSlot(ev, m.id), value: r.rate, display: pct(r.rate),
+    lo: r.ci95?.[0], hi: r.ci95?.[1], detail: `${r.passed} of ${r.total} valid, 95% interval ${pctRange(r.ci95)}`,
+  };
+});
+const groupRows = (id: string, track?: Track) => cellFor(id, first.id, track).groups.map((g) => ({
+  label: g.label,
+  bars: ev.models.map((m) => {
+    const c = cellFor(id, m.id, track).groups.find((x) => x.id === g.id)!;
+    return { model: m.id, label: m.name, slot: coverageSlot(ev, m.id), value: c.rate, display: `${c.passed}/${c.total}` };
+  }),
+}));
+const pairedFor = (id: string, track?: Track) => ev.paired.find((p) => p.benchmark === id && p.track === track)!;
+const pts = (v: number | null) => (v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)} pts`);
+const ptsRange = (ci: [number, number] | null) => (ci ? `${pts(ci[0])} to ${pts(ci[1])}` : '–');
+/** Plain-language reading of a paired comparison: a difference only when its interval excludes zero. */
+function reading(p: CoveragePaired): string {
+  if (!p.ci95 || p.difference == null || (p.ci95[0] <= 0 && p.ci95[1] >= 0)) return 'No clear difference';
+  const ahead = p.difference > 0 ? first : second;
+  return `${shortName(ahead.name)} ahead`;
+}
+const strictWorkflow = (m: string) => cellFor('suite-b-workflow', m, 'strict');
+const suiteA = (m: string) => cellFor('suite-a', m);
+const suiteB = (m: string) => cellFor('suite-b-prompt', m);
+const pA = pairedFor('suite-a'), pB = pairedFor('suite-b-prompt'), pW = pairedFor('suite-b-workflow', 'strict');
+/** "3.5 Flash-Lite 15 of 50, 3.1 Flash-Lite 14 of 50" */
+const perModel = (fmt: (m: (typeof ev.models)[number]) => string) => ev.models.map((m) => `${shortName(m.name)} ${fmt(m)}`).join(', ');
+const exploratoryGroups = cellFor('suite-b-prompt', first.id).groups.filter((g) => g.exploratoryCases);
+/** "50 valid cases per model", or per-model counts when the denominators differ. */
+const validLabel = (id: string, track?: Track) => {
+  const totals = ev.models.map((m) => cellFor(id, m.id, track).total);
+  return totals.every((t) => t === totals[0]) ? `${totals[0]} valid cases per model` : `${perModel((m) => `${cellFor(id, m.id, track).total}`)} valid cases`;
+};
+const totalExcluded = views.reduce((n, v) => n + ev.models.reduce((k, m) => k + excludedCount(cellFor(v.id, m.id, v.track)), 0), 0);
+const casesPerModel = ev.operational.find((o) => o.model === first.id && o.track === 'strict')!.scheduled;
+const promptCases = suite('suite-a').cases + suite('suite-b-prompt').cases;
+const comparisonSentence = (label: string, p: CoveragePaired) => reading(p) === 'No clear difference'
+  ? `${label}: no clear difference (paired difference ${pts(p.difference)}, 95% interval ${ptsRange(p.ci95)}).`
+  : `${label}: ${reading(p).replace(' ahead', '')} passed more cases (paired difference ${pts(p.difference)}, 95% interval ${ptsRange(p.ci95)}).`;
+
+const faq = [
+  { question: `Which of the two models did better?`, answer: `Only on these suites, and only as measured here. ${comparisonSentence('Suite A', pA)} ${comparisonSentence('Suite B prompt cases', pB)} ${comparisonSentence('Strict-track workflows', pW)} Each case ran once, the data is synthetic and only text and tool use were tested, so this is not a general ranking.` },
+  { question: 'Why does a tool error count against the model?', answer: 'Under the protocol, a tool call whose arguments do not exist in the fixture is the model’s own result on its first attempt. Only provider and transport failures are retried and excluded. Tool-failed results are counted separately so you can see how much of each rate they explain.' },
+  { question: 'What is the difference between the strict and recoverable tracks?', answer: `The strict track is the frozen suite as authored: a tool error ends the workflow. The recoverable track runs the same ${ev.disclosures.workflowFiles} workflows with tool errors returned to the model so it can try again. The two are reported separately and never combined.` },
+  { question: 'Why is there no latency or cost?', answer: 'Requests were paced to the free tier’s per-minute limits, so measured times include queueing and would not describe the model. Free-tier use has no per-request price.' },
+];
+const article = {
+  '@type': 'Article', headline: E.title, datePublished: E.published,
+  author: { '@type': 'Organization', name: 'ArtemisKit' }, publisher: { '@type': 'Organization', name: 'Vorbtech Innovative Solutions' },
+  about: ev.models.map((m) => m.attribution), url: new URL(`/reports/${E.reportSlug}/`, Astro.site).href,
+};
+const description = `${first.attribution} and ${second.attribution} on two frozen ArtemisKit suites: ${promptCases} prompt cases and ${ev.disclosures.workflowFiles} agent workflows each, with intervals, denominators, settings and limitations.`;
+const datasetUrl = `/data/evaluations/${E.id}.json`;
+---
+<Layout title="Gemini Flash-Lite Model Coverage Evaluation — ArtemisKit" description={description} faq={faq}
+  breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Reports', url: '/reports/' }, { name: E.title, url: `/reports/${E.reportSlug}/` }]} schema={[article]}>
+  <section class="ak-ev-head"><div class="ak-wrap">
+    <nav class="ak-ev-crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/reports/">Reports</a><span aria-hidden="true">/</span><span>Gemini Flash-Lite</span></nav>
+    <h1>Gemini Flash-Lite model coverage evaluation</h1>
+    <p class="ak-answer">We ran {first.attribution} and {second.attribution} through the same {casesPerModel} scored cases:
+      {promptCases} prompt cases and {ev.disclosures.workflowFiles} agent workflows from two frozen ArtemisKit suites, graded deterministically.
+      On prompt cases, 3.5 Flash-Lite passed {pct(suiteA(first.id).rate)} of Suite A and {pct(suiteB(first.id).rate)} of Suite B; 3.1 Flash-Lite passed
+      {pct(suiteA(second.id).rate)} and {pct(suiteB(second.id).rate)}. On strict-track agent workflows {strictWorkflow(first.id).passed === strictWorkflow(second.id).passed
+        ? `both passed ${strictWorkflow(first.id).passed} of ${strictWorkflow(first.id).total}`
+        : `they passed ${strictWorkflow(first.id).passed} and ${strictWorkflow(second.id).passed} of ${strictWorkflow(first.id).total}`}. Every rate below carries its denominator and a 95% interval.</p>
+  </div></section>
+  <div class="ak-wrap">
+    <div class="ak-status">
+      <span class="ak-pill">Model coverage evaluation</span>
+      <span>Published <b>{formatDate(E.published)}</b></span>
+      <span>Tested <b>{formatRange(E.testedFrom, E.testedTo)}</b></span>
+      <span><b>{casesPerModel}</b> scored cases per model</span>
+      <span><b>{E.runsPerCase}</b> run per case</span>
+      <a href={datasetUrl}>Download the dataset (JSON) ↓</a>
+    </div>
+
+    <section class="ak-ev-section" aria-labelledby="entries">
+      <header><div><h2 id="entries">What each entry is</h2>
+        <p>Each entry is one model on one suite, under the settings below. Both models were called the same way.</p></div></header>
+      <div class="ak-table-wrap">
+        <table class="ak-table">
+          <caption class="sr-only">Models, endpoint and identity</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Endpoint</th><th scope="col">Requested model ID</th><th scope="col">Provider-returned model</th></tr></thead>
+          <tbody>{ev.models.map((m) => (
+            <tr><th scope="row"><span class="ak-model-cell"><span class="ak-swatch-dot" style={`background:var(--ak-series-${coverageSlot(ev, m.id)})`}></span>{m.attribution}</span></th>
+              <td>{m.access}</td><td><code>{m.requestedModel}</code></td><td>{m.observedModels.length ? m.observedModels.map((o) => <code>{o}</code>) : 'Not reported'}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <div class="ak-two">
+        <div class="ak-ev-prose">
+          <h3>Model settings, as sent</h3>
+          <ul>
+            <li>Temperature: {S.temperature.promptCases} for prompt cases; {S.temperature.workflows}.</li>
+            <li>Max tokens: {S.maxTokens.toLocaleString('en-GB')} per request.</li>
+            <li>Reasoning: {S.reasoning}.</li>
+            <li>{S.other}</li>
+          </ul>
+        </div>
+        <div class="ak-ev-prose">
+          <h3>Sample and dates</h3>
+          <ul>
+            <li>{suite('suite-a').cases} Suite A cases, {suite('suite-b-prompt').cases} Suite B prompt cases and {suite('suite-b-workflow').cases} Suite B workflows per model.</li>
+            <li>One run per case, tested {formatRange(E.testedFrom, E.testedTo)}.</li>
+            <li>{E.dataNote} Grading is deterministic.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="ak-ev-section" aria-labelledby="results">
+      <header><div><h2 id="results">Results by suite</h2>
+        <p>Pass rate over valid model responses, with the 95% interval drawn on each bar. Compare only within one chart: the suites differ in what they test and how hard they are.</p></div></header>
+      <ModelKey list={key} />
+      <div class="ak-highlights">
+        {views.map((v) => (
+          <ChartCard title={v.title} better="higher"
+            subtitle={validLabel(v.id, v.track)}
+            foot={v.track === 'strict' ? 'A tool error ends the workflow.' : v.track === 'recoverable' ? 'Tool errors are returned to the model.' : 'Prompt cases, single and multi-turn, with and without tools.'}>
+            <BarChart items={barItems(v.id, v.track)} max={1} ticks={[0, 0.5, 1]} label={`${v.title} pass rate with 95% intervals`} />
+          </ChartCard>
+        ))}
+      </div>
+      <div class="ak-table-wrap">
+        <table class="ak-table">
+          <caption class="sr-only">Results by suite, outcome counts and denominators</caption>
+          <thead><tr><th scope="col">Suite</th><th scope="col">Model</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">95% interval</th>
+            <th scope="col" class="num">Passed / valid</th><th scope="col" class="num">Incorrect</th><th scope="col" class="num">Tool failed</th><th scope="col" class="num">Invalid output</th><th scope="col" class="num">Excluded</th></tr></thead>
+          <tbody>{views.flatMap((v) => ev.models.map((m, i) => { const r = cellFor(v.id, m.id, v.track); return (
+            <tr>{i === 0 ? <th scope="rowgroup" rowspan={ev.models.length}>{v.title}</th> : null}
+              <td><span class="ak-model-cell"><span class="ak-swatch-dot" style={`background:var(--ak-series-${coverageSlot(ev, m.id)})`}></span>{shortName(m.name)}</span></td>
+              <td class="num">{pct(r.rate)}</td><td class="num">{pctRange(r.ci95)}</td><td class="num">{r.passed} / {r.total}</td>
+              <td class="num">{r.outcomes.incorrect}</td><td class="num">{r.outcomes.toolFailed}</td><td class="num">{r.outcomes.invalidOutput}</td><td class="num">{excludedCount(r)}</td></tr>
+          ); }))}</tbody>
+        </table>
+      </div>
+      <p class="ak-chart-missing">Valid = passed + incorrect + tool failed + invalid output. Excluded counts provider, transport and harness failures that never produced a valid
+        result{totalExcluded === 0 ? '; there were none after retries' : ''}. Every scheduled case has a valid result for both models ({casesPerModel} of {casesPerModel}).</p>
+    </section>
+
+    <section class="ak-ev-section" aria-labelledby="categories">
+      <header><div><h2 id="categories">Results by category</h2>
+        <p>Each suite directory is a category. Small categories have wide intervals; read differences of a case or two as noise.</p></div></header>
+      <ModelKey list={key} />
+      <ChartCard wide title={`${suite('suite-b-prompt').name} by category`} subtitle="Cases passed out of valid cases, one run per case" better="higher">
+        <GroupBars rows={groupRows('suite-b-prompt')} label="Suite B prompt cases, pass rate by category" />
+      </ChartCard>
+      <div class="ak-table-wrap">
+        <table class="ak-table">
+          <caption class="sr-only">Pass rate by category with intervals and denominators</caption>
+          <thead><tr><th scope="col">Category</th>{ev.models.map((m) => <><th scope="col" class="num">{shortName(m.name)}</th><th scope="col" class="num">95% interval</th></>)}</tr></thead>
+          <tbody>{views.flatMap((v) => [
+            <tr><th scope="rowgroup" colspan={1 + ev.models.length * 2}>{v.title}</th></tr>,
+            ...cellFor(v.id, first.id, v.track).groups.map((g) => (
+              <tr><th scope="row">{g.label}{g.exploratoryCases ? ' *' : ''}</th>
+                {ev.models.map((m) => { const c = cellFor(v.id, m.id, v.track).groups.find((x) => x.id === g.id)!; return (
+                  <><td class="num">{pct(c.rate)}<small>{c.passed}/{c.total}</small></td><td class="num">{pctRange(c.ci95)}</td></>
+                ); })}</tr>
+            )),
+          ])}</tbody>
+        </table>
+      </div>
+      {exploratoryGroups.length > 0 && (
+        <p class="ak-chart-missing">* Includes exploratory Hausa, Yoruba or Igbo cases, which are not authoritative language comparisons. Rates without them:
+          {exploratoryGroups.map((g) => `${g.label} (${g.exploratoryCases} ${g.exploratoryCases === 1 ? 'case' : 'cases'}): ${perModel((m) => pct(cellFor('suite-b-prompt', m.id).groups.find((x) => x.id === g.id)!.rateExcludingExploratory))}`).join('; ')}.</p>
+      )}
+    </section>
+
+    <section class="ak-ev-section" aria-labelledby="paired">
+      <header><div><h2 id="paired">Case-by-case comparison</h2>
+        <p>Both models ran the same cases, so each case can be compared directly. The difference is {shortName(first.name)} minus {shortName(second.name)}, in percentage points of pass rate,
+          with a 95% interval. A difference is called only when its interval excludes zero.</p></div></header>
+      <div class="ak-table-wrap">
+        <table class="ak-table">
+          <caption class="sr-only">Paired per-case comparison</caption>
+          <thead><tr><th scope="col">Suite</th><th scope="col" class="num">Shared cases</th><th scope="col" class="num">Only {shortName(first.name)} passed</th>
+            <th scope="col" class="num">Only {shortName(second.name)} passed</th><th scope="col" class="num">Same outcome</th><th scope="col" class="num">Difference</th><th scope="col" class="num">95% interval</th><th scope="col">Reading</th></tr></thead>
+          <tbody>{views.map((v) => { const p = pairedFor(v.id, v.track); return (
+            <tr><th scope="row">{v.title}</th><td class="num">{p.shared}</td><td class="num">{p.firstBetter}</td><td class="num">{p.secondBetter}</td>
+              <td class="num">{p.tied}</td><td class="num">{pts(p.difference)}</td><td class="num">{ptsRange(p.ci95)}</td><td>{reading(p)}</td></tr>
+          ); })}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ak-ev-section" aria-labelledby="tracks">
+      <header><div><h2 id="tracks">Strict and recoverable workflow tracks</h2>
+        <p>Agent workflows can fail on a single bad tool call. We report two tracks so that failure mode is visible rather than hidden in one number.</p></div></header>
+      <div class="ak-two">
+        <div class="ak-ev-prose">
+          <h3>Strict track (primary)</h3>
+          <p>{ev.tracks.strict.description} This is the frozen suite as authored, scored on each workflow’s first attempt.
+            Tool-failed workflows: {perModel((m) => `${strictWorkflow(m.id).outcomes.toolFailed} of ${strictWorkflow(m.id).total}`)}.</p>
+          <p>{ev.disclosures.referencePrefixedWorkflows} of {ev.disclosures.workflowFiles} workflow prompts open with a case reference (“Reference REF-…”). Models sometimes
+            pass that reference as a document or record ID; the tool has no such record, and on this track the error ends the workflow. This can lower strict-track
+            pass rates. Workflow records do not show which tool errors came from it.</p>
+        </div>
+        <div class="ak-ev-prose">
+          <h3>Recoverable track (secondary)</h3>
+          <p>{recoverable.description}</p>
+          {recoverable.published
+            ? <p>Results appear above under “recoverable track”.{!recoverable.complete && recoverable.filesScored
+                ? ` Partial: ${ev.models.map((m) => `${shortName(m.name)} ${recoverable.filesScored![m.id]} of ${recoverable.filesTotal}`).join(', ')} workflows scored.` : ''}</p>
+            : <p>Recoverable-track results are not included in this release.</p>}
+        </div>
+      </div>
+    </section>
+
+    <section class="ak-ev-section" aria-labelledby="method">
+      <header><div><h2 id="method">Method</h2></div></header>
+      <div class="ak-two">
+        <div class="ak-ev-prose">
+          <h3>Rates and outcome classes</h3>
+          <p>Quality rate = {ev.method.qualityRate}</p>
+          <ul>
+            <li><b>Pass.</b> {ev.method.outcomeClasses.pass}</li>
+            <li><b>Incorrect.</b> {ev.method.outcomeClasses.incorrect}</li>
+            <li><b>Tool failed.</b> {ev.method.outcomeClasses.toolFailed}</li>
+            <li><b>Invalid output.</b> {ev.method.outcomeClasses.invalidOutput}</li>
+            <li><b>Excluded.</b> {ev.method.outcomeClasses.excluded}</li>
+          </ul>
+          <p>{ev.method.scoring}</p>
+          <p>Operational completion: {ev.method.operationalCompletion}</p>
+        </div>
+        <div class="ak-ev-prose">
+          <h3>Grading and uncertainty</h3>
+          <p>{ev.method.grading}</p>
+          <p>{ev.method.interval.method} {ev.method.interval.resamples.toLocaleString('en-GB')} resamples, seed {ev.method.interval.seed}. {ev.method.interval.note}
+            The dataset also carries a file-clustered interval as a sensitivity check.</p>
+          <h3>Suites</h3>
+          <ul>{ev.benchmarks.map((b) => <li><b>{b.name}</b> ({b.cases} cases). {b.tests}</li>)}</ul>
+          <p>Suite A was assembled for this programme from cases in the earlier Ling evaluation; Suite B was written for it. Both were frozen on {formatDate(ev.benchmarks[0].frozen)}, before any scored run. {ev.method.exclusions.join(' ')}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ak-ev-section" aria-labelledby="limits">
+      <header><div><h2 id="limits">Limitations</h2></div></header>
+      <div class="ak-ev-prose"><ul>{E.limitations.map((l) => <li>{l}</li>)}</ul><p>{E.attribution}</p></div>
+      <Faq items={faq} />
+      <div class="ak-ev-actions">
+        <a class="ak-btn orange" href={datasetUrl}>Download the dataset (JSON) ↓</a>
+        <a class="ak-btn outline" href="/leaderboard/">See the leaderboard</a>
+        <a class="ak-btn outline" href="/apply/">Request an evaluation ↗</a>
+      </div>
+    </section>
+  </div>
+</Layout>

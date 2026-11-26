@@ -4,6 +4,11 @@
  * Each file in src/data/evaluations is one published evaluation: aggregate results only, exported
  * from the evaluation workspace. Pages read it at build time, so every number on the site is
  * server-rendered and traceable to a single dataset file.
+ *
+ * Two kinds exist. Regression evaluations (the Ling release) compare models under thinking
+ * conditions. Model-coverage evaluations (`kind: 'model-coverage'`) report frozen suites per model
+ * and workflow track with bootstrap intervals. They are kept apart so neither kind's charts pick up
+ * the other's models.
  */
 export type Condition = 'thinking-on' | 'thinking-off';
 
@@ -39,12 +44,66 @@ export interface Evaluation {
   packOverall: { cases: number; rates: Record<string, number> };
 }
 
-const files = import.meta.glob<Evaluation>('../data/evaluations/*.json', { eager: true, import: 'default' });
+export type Track = 'strict' | 'recoverable';
+export interface CoverageRate extends Rate {
+  ci95: [number, number] | null;
+  /** Sensitivity interval that resamples whole suite files. */
+  ci95FileClustered: [number, number] | null;
+  outcomes: { pass: number; incorrect: number; toolFailed: number; invalidOutput: number };
+  excluded: { infrastructure: number; timeout: number; harness: number };
+  exploratoryCases?: number;
+  rateExcludingExploratory?: number | null;
+}
+export interface CoverageResult extends CoverageRate {
+  benchmark: string; model: string; track?: Track;
+  groups: Array<CoverageRate & { id: string; label: string }>;
+}
+export interface CoverageModel extends Model { attribution: string; requestedModel: string; observedModels: string[] }
+export interface CoverageSuite { id: string; name: string; cases: number; tests: string; status: 'new'; listed: false; frozen: string }
+export interface CoveragePaired {
+  benchmark: string; track?: Track; first: string; second: string; shared: number;
+  firstBetter: number; secondBetter: number; tied: number; difference: number | null; ci95: [number, number] | null;
+}
+export interface CoverageEvaluation {
+  schemaVersion: 1;
+  kind: 'model-coverage';
+  evaluation: {
+    id: string; reportSlug: string; title: string; published: string; testedFrom: string; testedTo: string;
+    endpoint: string; runsPerCase: number; dataNote: string; attribution: string; limitations: string[];
+    settings: {
+      maxTokens: number; temperature: { promptCases: string; workflows: string }; reasoning: string; other: string;
+      workflowFiles: number; workflowsWithTemperature: number;
+    };
+  };
+  method: {
+    qualityRate: string; outcomeClasses: Record<string, string>; scoring: string; grading: string;
+    operationalCompletion: string; exclusions: string[]; pairedComparison: string;
+    interval: { method: string; resamples: number; seed: number; sensitivity: string; note: string };
+  };
+  models: CoverageModel[];
+  benchmarks: CoverageSuite[];
+  tracks: {
+    strict: { published: true; description: string };
+    recoverable: { published: boolean; complete: boolean; description: string; filesScored?: Record<string, number>; filesTotal?: number };
+  };
+  results: CoverageResult[];
+  paired: CoveragePaired[];
+  operational: Array<{ model: string; track: Track; scheduled: number; scored: number; completion: number | null }>;
+  disclosures: { referencePrefixedWorkflows: number; workflowFiles: number };
+}
 
-/** Every published evaluation, newest first. */
-export const evaluations: Evaluation[] = Object.values(files).sort((a, b) =>
-  b.evaluation.published.localeCompare(a.evaluation.published)
-);
+const files = import.meta.glob<Evaluation | CoverageEvaluation>('../data/evaluations/*.json', { eager: true, import: 'default' });
+const isCoverage = (e: Evaluation | CoverageEvaluation): e is CoverageEvaluation =>
+  (e as CoverageEvaluation).kind === 'model-coverage';
+const newestFirst = (a: { evaluation: { published: string } }, b: { evaluation: { published: string } }) =>
+  b.evaluation.published.localeCompare(a.evaluation.published);
+
+/** Every published regression evaluation, newest first. */
+export const evaluations: Evaluation[] = Object.values(files)
+  .filter((e): e is Evaluation => !isCoverage(e))
+  .sort(newestFirst);
+/** Every published model-coverage evaluation, newest first. */
+export const coverageEvaluations: CoverageEvaluation[] = Object.values(files).filter(isCoverage).sort(newestFirst);
 
 export const models: Model[] = dedupe(evaluations.flatMap((e) => e.models));
 export const benchmarks: Benchmark[] = dedupe(evaluations.flatMap((e) => e.benchmarks));
@@ -60,6 +119,30 @@ function dedupe<T extends { id: string }>(items: T[]): T[] {
 /** Series slot per model, assigned in publication order so a model keeps its colour everywhere. */
 export function seriesSlot(modelId: string): number {
   return (models.findIndex((m) => m.id === modelId) % 3) + 1;
+}
+
+/**
+ * Series slot for a model-coverage model. Slots 4 and 5 are reserved for these models so they never
+ * share a colour with a regression-evaluation model on the same page.
+ */
+export function coverageSlot(ev: CoverageEvaluation, modelId: string): number {
+  return 4 + Math.max(0, ev.models.findIndex((m) => m.id === modelId)) % 2;
+}
+
+export function coverageResult(ev: CoverageEvaluation, benchmark: string, model: string, track?: Track) {
+  return ev.results.find((r) => r.benchmark === benchmark && r.model === model && r.track === track);
+}
+
+/** "78.8–93.8%" for a 95% interval. */
+export const pctRange = (ci: [number, number] | null | undefined, digits = 1) =>
+  ci ? `${(ci[0] * 100).toFixed(digits)}–${(ci[1] * 100).toFixed(digits)}%` : '–';
+
+/** "20 to 26 November 2026" for a test window. */
+export function formatRange(from: string, to: string): string {
+  if (from === to) return formatDate(from);
+  const a = new Date(`${from}T00:00:00Z`), b = new Date(`${to}T00:00:00Z`);
+  const sameMonth = a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth();
+  return sameMonth ? `${a.getUTCDate()} to ${formatDate(to)}` : `${formatDate(from)} to ${formatDate(to)}`;
 }
 
 export function modelName(modelId: string): string {

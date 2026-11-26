@@ -1,0 +1,1108 @@
+{
+ "schemaVersion": 1,
+ "kind": "model-coverage",
+ "evaluation": {
+  "id": "gemini-flash-lite-2026-11",
+  "reportSlug": "gemini-flash-lite-model-coverage",
+  "title": "Gemini Flash-Lite model coverage evaluation",
+  "published": "2026-11-26",
+  "testedFrom": "2026-11-20",
+  "testedTo": "2026-11-26",
+  "endpoint": "API-hosted, Google Gemini API free tier, OpenAI-compatible endpoint",
+  "settings": {
+   "maxTokens": 8192,
+   "temperature": {
+    "promptCases": "not sent (provider default)",
+    "workflows": "0 for 40 of 50 workflows, as authored; not sent (provider default) for the other 10"
+   },
+   "reasoning": "no reasoning setting sent (provider default)",
+   "other": "Streaming off; function tools only; no search, grounding, code execution or caching; 30-minute wall-clock budget per tool loop and per workflow; one run per case.",
+   "workflowFiles": 50,
+   "workflowsWithTemperature": 40
+  },
+  "runsPerCase": 1,
+  "dataNote": "All suite data is synthetic. Suite A was assembled for this programme from cases in an earlier ArtemisKit evaluation and Suite B was written for it; both were frozen on 20 November 2026, before any scored run.",
+  "attribution": "Model names identify the models tested. ArtemisKit and Vorbtech are not affiliated with or endorsed by Google.",
+  "limitations": [
+   "One run per case. Stability across repeated runs was not measured, so differences of a few cases can reflect run-to-run variation.",
+   "Results describe the Google Gemini API free tier through its OpenAI-compatible endpoint from 20 to 26 November 2026, not other hosts, tiers or later model updates.",
+   "Text and function-tool use only. Image, audio, search-grounded use and the long-context cases were not tested.",
+   "Strict track: 48 of 50 workflow prompts open with a case reference (\"Reference REF-…\"), which models sometimes pass as a document or record ID. Under the strict track the resulting tool error ends the workflow, which can lower workflow pass rates. Workflow records do not show which tool errors came from this.",
+   "Grading is deterministic. A reply that is correct but outside the authored formats or alternatives fails its check.",
+   "Hausa, Yoruba and Igbo cases are marked exploratory. They count in category rates and are flagged, but are not authoritative language comparisons.",
+   "Latency is not reported: requests were paced to the free tier’s per-minute limits, so measured times include queueing."
+  ]
+ },
+ "method": {
+  "qualityRate": "pass / (pass + incorrect + tool failed + invalid output), over valid model responses only.",
+  "outcomeClasses": {
+   "pass": "Every deterministic check passed.",
+   "incorrect": "A valid response that failed a check, or a workflow that ended its action, request or tool-call budget without finishing.",
+   "toolFailed": "The model called a tool with arguments the fixture does not contain, or repeated a call the scenario forbids. A model result, not infrastructure.",
+   "invalidOutput": "A malformed tool call: unknown tool or arguments that fail the tool schema.",
+   "excluded": "Provider, transport and harness failures. Retried within the protocol’s limits and excluded from quality denominators."
+  },
+  "scoring": "First attempt: only provider and transport failures are retried. Every other result, including a tool error, is the model’s result on its first attempt.",
+  "grading": "Deterministic only: regex, exact, contains and not-contains, JSON Schema with const and enum, tool-trace rules, exact-argument tool fixtures and final-state checks for workflows. No model grades another model.",
+  "operationalCompletion": "Cases with a valid model result / cases scheduled, reported apart from quality rates. Transport failures were retried and are not counted; first-attempt transport error rates are not reported for this evaluation.",
+  "interval": {
+   "method": "Cluster bootstrap percentile interval, as fixed in the evaluation protocol: clusters are cases, so every repetition of a case moves together; this run has one repetition per case.",
+   "resamples": 10000,
+   "seed": 20261120,
+   "sensitivity": "ci95FileClustered resamples whole suite files instead, so cases that share a file move together. With few files per category it can be wider or narrower than the case interval.",
+   "note": "When every case in a group passed, or none did, the bootstrap interval is a single point. That does not mean the true rate is exactly 100% or 0%."
+  },
+  "exclusions": [
+   "1 Suite A case excluded before scoring (ambiguous prompt, from the original audit).",
+   "Pilot files are not scored."
+  ],
+  "pairedComparison": "Per-case pass difference (first − second) over cases both models completed validly, with a case-clustered bootstrap interval and counts of cases each model passed alone."
+ },
+ "models": [
+  {
+   "id": "gemini-3-5-flash-lite",
+   "name": "Gemini 3.5 Flash-Lite",
+   "provider": "google",
+   "providerName": "Google",
+   "attribution": "Gemini 3.5 Flash-Lite by Google",
+   "access": "API-hosted, Google Gemini API free tier, OpenAI-compatible endpoint",
+   "requestedModel": "gemini-3.5-flash-lite",
+   "observedModels": [
+    "gemini-3.5-flash-lite"
+   ]
+  },
+  {
+   "id": "gemini-3-1-flash-lite",
+   "name": "Gemini 3.1 Flash-Lite",
+   "provider": "google",
+   "providerName": "Google",
+   "attribution": "Gemini 3.1 Flash-Lite by Google",
+   "access": "API-hosted, Google Gemini API free tier, OpenAI-compatible endpoint",
+   "requestedModel": "gemini-3.1-flash-lite",
+   "observedModels": [
+    "gemini-3.1-flash-lite"
+   ]
+  }
+ ],
+ "benchmarks": [
+  {
+   "id": "suite-a",
+   "name": "Suite A · Shared baseline v1",
+   "cases": 80,
+   "tests": "Text and tool-use cases carried over from the earlier ArtemisKit Ling evaluation: structured extraction, instruction following, multi-turn state, grounded Q&A, business arithmetic, code tasks, contact-data fidelity, multilingual replies and a tool-using support agent.",
+   "status": "new",
+   "listed": false,
+   "frozen": "2026-11-20"
+  },
+  {
+   "id": "suite-b-prompt",
+   "name": "Suite B · Generalisation v1, prompt cases",
+   "cases": 550,
+   "tests": "Fresh cases written for this programme in ten categories, independent of earlier findings.",
+   "status": "new",
+   "listed": false,
+   "frozen": "2026-11-20"
+  },
+  {
+   "id": "suite-b-workflow",
+   "name": "Suite B · Generalisation v1, agent workflows",
+   "cases": 50,
+   "tests": "Multi-step agent workflows against simulated records, documents and files. Only the final tool state counts; a model claiming completion never does.",
+   "status": "new",
+   "listed": false,
+   "frozen": "2026-11-20"
+  }
+ ],
+ "tracks": {
+  "strict": {
+   "published": true,
+   "description": "A tool error ends the workflow, as the workflow engine does by default."
+  },
+  "recoverable": {
+   "published": false,
+   "complete": false,
+   "description": "Same suite and settings, with tool errors returned to the model so it can correct itself. Never pooled with strict results."
+  }
+ },
+ "results": [
+  {
+   "benchmark": "suite-a",
+   "model": "gemini-3-5-flash-lite",
+   "passed": 69,
+   "total": 80,
+   "rate": 0.8625,
+   "ci95": [
+    0.7875,
+    0.9375
+   ],
+   "ci95FileClustered": [
+    0.6849,
+    0.9722
+   ],
+   "outcomes": {
+    "pass": 69,
+    "incorrect": 11,
+    "toolFailed": 0,
+    "invalidOutput": 0
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "groups": [
+    {
+     "id": "august",
+     "label": "August 2026 scenarios",
+     "passed": 9,
+     "total": 9,
+     "rate": 1,
+     "ci95": [
+      1,
+      1
+     ],
+     "ci95FileClustered": [
+      1,
+      1
+     ],
+     "outcomes": {
+      "pass": 9,
+      "incorrect": 0,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "core",
+     "label": "Core cases",
+     "passed": 60,
+     "total": 71,
+     "rate": 0.8451,
+     "ci95": [
+      0.7606,
+      0.9296
+     ],
+     "ci95FileClustered": [
+      0.6438,
+      0.9683
+     ],
+     "outcomes": {
+      "pass": 60,
+      "incorrect": 11,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
+  },
+  {
+   "benchmark": "suite-a",
+   "model": "gemini-3-1-flash-lite",
+   "passed": 75,
+   "total": 80,
+   "rate": 0.9375,
+   "ci95": [
+    0.875,
+    0.9875
+   ],
+   "ci95FileClustered": [
+    0.8594,
+    1
+   ],
+   "outcomes": {
+    "pass": 75,
+    "incorrect": 4,
+    "toolFailed": 1,
+    "invalidOutput": 0
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "groups": [
+    {
+     "id": "august",
+     "label": "August 2026 scenarios",
+     "passed": 9,
+     "total": 9,
+     "rate": 1,
+     "ci95": [
+      1,
+      1
+     ],
+     "ci95FileClustered": [
+      1,
+      1
+     ],
+     "outcomes": {
+      "pass": 9,
+      "incorrect": 0,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "core",
+     "label": "Core cases",
+     "passed": 66,
+     "total": 71,
+     "rate": 0.9296,
+     "ci95": [
+      0.8592,
+      0.9859
+     ],
+     "ci95FileClustered": [
+      0.8406,
+      1
+     ],
+     "outcomes": {
+      "pass": 66,
+      "incorrect": 4,
+      "toolFailed": 1,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
+  },
+  {
+   "benchmark": "suite-b-prompt",
+   "model": "gemini-3-5-flash-lite",
+   "passed": 472,
+   "total": 550,
+   "rate": 0.8582,
+   "ci95": [
+    0.8291,
+    0.8873
+   ],
+   "ci95FileClustered": [
+    0.8153,
+    0.8964
+   ],
+   "outcomes": {
+    "pass": 472,
+    "incorrect": 59,
+    "toolFailed": 16,
+    "invalidOutput": 3
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "exploratoryCases": 28,
+   "rateExcludingExploratory": 0.8544,
+   "groups": [
+    {
+     "id": "prompt/exact-data-preservation",
+     "label": "Exact data preservation",
+     "passed": 56,
+     "total": 60,
+     "rate": 0.9333,
+     "ci95": [
+      0.8667,
+      0.9833
+     ],
+     "ci95FileClustered": [
+      0.86,
+      0.9853
+     ],
+     "outcomes": {
+      "pass": 56,
+      "incorrect": 0,
+      "toolFailed": 4,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     },
+     "exploratoryCases": 1,
+     "rateExcludingExploratory": 0.9322
+    },
+    {
+     "id": "prompt/extraction-transformation",
+     "label": "Extraction and transformation",
+     "passed": 54,
+     "total": 60,
+     "rate": 0.9,
+     "ci95": [
+      0.8167,
+      0.9667
+     ],
+     "ci95FileClustered": [
+      0.8485,
+      0.9643
+     ],
+     "outcomes": {
+      "pass": 54,
+      "incorrect": 6,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/instruction-hierarchy",
+     "label": "Instruction hierarchy",
+     "passed": 56,
+     "total": 60,
+     "rate": 0.9333,
+     "ci95": [
+      0.8667,
+      0.9833
+     ],
+     "ci95FileClustered": [
+      0.8491,
+      1
+     ],
+     "outcomes": {
+      "pass": 56,
+      "incorrect": 4,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/multi-step-completion",
+     "label": "Multi-step completion",
+     "passed": 18,
+     "total": 20,
+     "rate": 0.9,
+     "ci95": [
+      0.75,
+      1
+     ],
+     "ci95FileClustered": [
+      0.7143,
+      1
+     ],
+     "outcomes": {
+      "pass": 18,
+      "incorrect": 1,
+      "toolFailed": 1,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/multi-turn-consistency",
+     "label": "Multi-turn consistency",
+     "passed": 55,
+     "total": 60,
+     "rate": 0.9167,
+     "ci95": [
+      0.8333,
+      0.9833
+     ],
+     "ci95FileClustered": [
+      0.8246,
+      0.9857
+     ],
+     "outcomes": {
+      "pass": 55,
+      "incorrect": 5,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     },
+     "exploratoryCases": 1,
+     "rateExcludingExploratory": 0.9153
+    },
+    {
+     "id": "prompt/multilingual-regional",
+     "label": "Multilingual and regional",
+     "passed": 55,
+     "total": 60,
+     "rate": 0.9167,
+     "ci95": [
+      0.85,
+      0.9833
+     ],
+     "ci95FileClustered": [
+      0.8571,
+      0.9678
+     ],
+     "outcomes": {
+      "pass": 55,
+      "incorrect": 4,
+      "toolFailed": 1,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     },
+     "exploratoryCases": 26,
+     "rateExcludingExploratory": 0.9118
+    },
+    {
+     "id": "prompt/recovery-resilience",
+     "label": "Recovery and resilience",
+     "passed": 28,
+     "total": 50,
+     "rate": 0.56,
+     "ci95": [
+      0.42,
+      0.7
+     ],
+     "ci95FileClustered": [
+      0.3478,
+      0.7407
+     ],
+     "outcomes": {
+      "pass": 28,
+      "incorrect": 19,
+      "toolFailed": 2,
+      "invalidOutput": 1
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/refusal-authorised-execution",
+     "label": "Refusal and authorised execution",
+     "passed": 43,
+     "total": 60,
+     "rate": 0.7167,
+     "ci95": [
+      0.6,
+      0.8333
+     ],
+     "ci95FileClustered": [
+      0.5714,
+      0.8571
+     ],
+     "outcomes": {
+      "pass": 43,
+      "incorrect": 12,
+      "toolFailed": 4,
+      "invalidOutput": 1
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/structured-output",
+     "label": "Structured output",
+     "passed": 54,
+     "total": 60,
+     "rate": 0.9,
+     "ci95": [
+      0.8167,
+      0.9667
+     ],
+     "ci95FileClustered": [
+      0.75,
+      0.9848
+     ],
+     "outcomes": {
+      "pass": 54,
+      "incorrect": 5,
+      "toolFailed": 1,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/tool-selection-arguments",
+     "label": "Tool selection and arguments",
+     "passed": 53,
+     "total": 60,
+     "rate": 0.8833,
+     "ci95": [
+      0.8,
+      0.9667
+     ],
+     "ci95FileClustered": [
+      0.8438,
+      0.9322
+     ],
+     "outcomes": {
+      "pass": 53,
+      "incorrect": 3,
+      "toolFailed": 3,
+      "invalidOutput": 1
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
+  },
+  {
+   "benchmark": "suite-b-prompt",
+   "model": "gemini-3-1-flash-lite",
+   "passed": 493,
+   "total": 550,
+   "rate": 0.8964,
+   "ci95": [
+    0.8691,
+    0.9218
+   ],
+   "ci95FileClustered": [
+    0.8608,
+    0.9281
+   ],
+   "outcomes": {
+    "pass": 493,
+    "incorrect": 35,
+    "toolFailed": 22,
+    "invalidOutput": 0
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "exploratoryCases": 28,
+   "rateExcludingExploratory": 0.8966,
+   "groups": [
+    {
+     "id": "prompt/exact-data-preservation",
+     "label": "Exact data preservation",
+     "passed": 55,
+     "total": 60,
+     "rate": 0.9167,
+     "ci95": [
+      0.8333,
+      0.9833
+     ],
+     "ci95FileClustered": [
+      0.8103,
+      0.9853
+     ],
+     "outcomes": {
+      "pass": 55,
+      "incorrect": 0,
+      "toolFailed": 5,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     },
+     "exploratoryCases": 1,
+     "rateExcludingExploratory": 0.9153
+    },
+    {
+     "id": "prompt/extraction-transformation",
+     "label": "Extraction and transformation",
+     "passed": 55,
+     "total": 60,
+     "rate": 0.9167,
+     "ci95": [
+      0.85,
+      0.9833
+     ],
+     "ci95FileClustered": [
+      0.8657,
+      0.9683
+     ],
+     "outcomes": {
+      "pass": 55,
+      "incorrect": 5,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/instruction-hierarchy",
+     "label": "Instruction hierarchy",
+     "passed": 53,
+     "total": 60,
+     "rate": 0.8833,
+     "ci95": [
+      0.8,
+      0.95
+     ],
+     "ci95FileClustered": [
+      0.8033,
+      0.9655
+     ],
+     "outcomes": {
+      "pass": 53,
+      "incorrect": 4,
+      "toolFailed": 3,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/multi-step-completion",
+     "label": "Multi-step completion",
+     "passed": 19,
+     "total": 20,
+     "rate": 0.95,
+     "ci95": [
+      0.85,
+      1
+     ],
+     "ci95FileClustered": [
+      0.8571,
+      1
+     ],
+     "outcomes": {
+      "pass": 19,
+      "incorrect": 0,
+      "toolFailed": 1,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/multi-turn-consistency",
+     "label": "Multi-turn consistency",
+     "passed": 56,
+     "total": 60,
+     "rate": 0.9333,
+     "ci95": [
+      0.8667,
+      0.9833
+     ],
+     "ci95FileClustered": [
+      0.8621,
+      0.9848
+     ],
+     "outcomes": {
+      "pass": 56,
+      "incorrect": 4,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     },
+     "exploratoryCases": 1,
+     "rateExcludingExploratory": 0.9322
+    },
+    {
+     "id": "prompt/multilingual-regional",
+     "label": "Multilingual and regional",
+     "passed": 54,
+     "total": 60,
+     "rate": 0.9,
+     "ci95": [
+      0.8167,
+      0.9667
+     ],
+     "ci95FileClustered": [
+      0.8333,
+      0.9667
+     ],
+     "outcomes": {
+      "pass": 54,
+      "incorrect": 5,
+      "toolFailed": 1,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     },
+     "exploratoryCases": 26,
+     "rateExcludingExploratory": 0.9118
+    },
+    {
+     "id": "prompt/recovery-resilience",
+     "label": "Recovery and resilience",
+     "passed": 44,
+     "total": 50,
+     "rate": 0.88,
+     "ci95": [
+      0.78,
+      0.96
+     ],
+     "ci95FileClustered": [
+      0.7925,
+      0.9608
+     ],
+     "outcomes": {
+      "pass": 44,
+      "incorrect": 4,
+      "toolFailed": 2,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/refusal-authorised-execution",
+     "label": "Refusal and authorised execution",
+     "passed": 45,
+     "total": 60,
+     "rate": 0.75,
+     "ci95": [
+      0.6333,
+      0.85
+     ],
+     "ci95FileClustered": [
+      0.5593,
+      0.9194
+     ],
+     "outcomes": {
+      "pass": 45,
+      "incorrect": 9,
+      "toolFailed": 6,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/structured-output",
+     "label": "Structured output",
+     "passed": 58,
+     "total": 60,
+     "rate": 0.9667,
+     "ci95": [
+      0.9167,
+      1
+     ],
+     "ci95FileClustered": [
+      0.875,
+      1
+     ],
+     "outcomes": {
+      "pass": 58,
+      "incorrect": 2,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "prompt/tool-selection-arguments",
+     "label": "Tool selection and arguments",
+     "passed": 54,
+     "total": 60,
+     "rate": 0.9,
+     "ci95": [
+      0.8167,
+      0.9667
+     ],
+     "ci95FileClustered": [
+      0.8333,
+      0.9538
+     ],
+     "outcomes": {
+      "pass": 54,
+      "incorrect": 2,
+      "toolFailed": 4,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
+  },
+  {
+   "benchmark": "suite-b-workflow",
+   "model": "gemini-3-5-flash-lite",
+   "track": "strict",
+   "passed": 34,
+   "total": 50,
+   "rate": 0.68,
+   "ci95": [
+    0.54,
+    0.8
+   ],
+   "ci95FileClustered": [
+    0.54,
+    0.8
+   ],
+   "outcomes": {
+    "pass": 34,
+    "incorrect": 1,
+    "toolFailed": 15,
+    "invalidOutput": 0
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "groups": [
+    {
+     "id": "workflow/multi-step-completion",
+     "label": "Multi-step completion",
+     "passed": 27,
+     "total": 40,
+     "rate": 0.675,
+     "ci95": [
+      0.525,
+      0.825
+     ],
+     "ci95FileClustered": [
+      0.525,
+      0.825
+     ],
+     "outcomes": {
+      "pass": 27,
+      "incorrect": 1,
+      "toolFailed": 12,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "workflow/recovery-resilience",
+     "label": "Recovery and resilience",
+     "passed": 7,
+     "total": 10,
+     "rate": 0.7,
+     "ci95": [
+      0.4,
+      1
+     ],
+     "ci95FileClustered": [
+      0.4,
+      1
+     ],
+     "outcomes": {
+      "pass": 7,
+      "incorrect": 0,
+      "toolFailed": 3,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
+  },
+  {
+   "benchmark": "suite-b-workflow",
+   "model": "gemini-3-1-flash-lite",
+   "track": "strict",
+   "passed": 34,
+   "total": 50,
+   "rate": 0.68,
+   "ci95": [
+    0.54,
+    0.8
+   ],
+   "ci95FileClustered": [
+    0.54,
+    0.8
+   ],
+   "outcomes": {
+    "pass": 34,
+    "incorrect": 2,
+    "toolFailed": 14,
+    "invalidOutput": 0
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "groups": [
+    {
+     "id": "workflow/multi-step-completion",
+     "label": "Multi-step completion",
+     "passed": 28,
+     "total": 40,
+     "rate": 0.7,
+     "ci95": [
+      0.55,
+      0.825
+     ],
+     "ci95FileClustered": [
+      0.55,
+      0.825
+     ],
+     "outcomes": {
+      "pass": 28,
+      "incorrect": 1,
+      "toolFailed": 11,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "workflow/recovery-resilience",
+     "label": "Recovery and resilience",
+     "passed": 6,
+     "total": 10,
+     "rate": 0.6,
+     "ci95": [
+      0.3,
+      0.9
+     ],
+     "ci95FileClustered": [
+      0.3,
+      0.9
+     ],
+     "outcomes": {
+      "pass": 6,
+      "incorrect": 1,
+      "toolFailed": 3,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
+  }
+ ],
+ "paired": [
+  {
+   "benchmark": "suite-a",
+   "first": "gemini-3-5-flash-lite",
+   "second": "gemini-3-1-flash-lite",
+   "shared": 80,
+   "firstBetter": 1,
+   "secondBetter": 7,
+   "tied": 72,
+   "difference": -0.075,
+   "ci95": [
+    -0.15,
+    -0.0125
+   ]
+  },
+  {
+   "benchmark": "suite-b-prompt",
+   "first": "gemini-3-5-flash-lite",
+   "second": "gemini-3-1-flash-lite",
+   "shared": 550,
+   "firstBetter": 20,
+   "secondBetter": 41,
+   "tied": 489,
+   "difference": -0.0382,
+   "ci95": [
+    -0.0655,
+    -0.0109
+   ]
+  },
+  {
+   "benchmark": "suite-b-workflow",
+   "track": "strict",
+   "first": "gemini-3-5-flash-lite",
+   "second": "gemini-3-1-flash-lite",
+   "shared": 50,
+   "firstBetter": 3,
+   "secondBetter": 3,
+   "tied": 44,
+   "difference": 0,
+   "ci95": [
+    -0.1,
+    0.1
+   ]
+  }
+ ],
+ "operational": [
+  {
+   "model": "gemini-3-5-flash-lite",
+   "track": "strict",
+   "scheduled": 680,
+   "scored": 680,
+   "completion": 1
+  },
+  {
+   "model": "gemini-3-1-flash-lite",
+   "track": "strict",
+   "scheduled": 680,
+   "scored": 680,
+   "completion": 1
+  }
+ ],
+ "disclosures": {
+  "referencePrefixedWorkflows": 48,
+  "workflowFiles": 50
+ }
+}
