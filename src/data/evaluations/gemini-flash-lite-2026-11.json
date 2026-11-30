@@ -7,7 +7,7 @@
   "title": "Gemini Flash-Lite model coverage evaluation",
   "status": "preliminary",
   "statusNote": "Preliminary: one run per case, and repeat runs to confirm the differences have not been made yet.",
-  "published": "2026-11-26",
+  "published": "2026-11-30",
   "testedFrom": "2026-11-20",
   "testedTo": "2026-11-26",
   "endpoint": "API-hosted, Google Gemini API free tier, OpenAI-compatible endpoint",
@@ -34,7 +34,8 @@
    "Strict track: 48 of 50 workflow prompts open with a case reference (\"Reference REF-…\"), which models sometimes pass as a document or record ID. Under the strict track the resulting tool error ends the workflow, which can lower workflow pass rates. Workflow records do not show which tool errors came from this.",
    "Grading is deterministic. A reply that is correct but outside the authored formats or alternatives fails its check.",
    "Most “reply with only JSON” checks reject a reply wrapped in a markdown code fence, while the extraction and transformation checks accept one. The fence-normalised diagnostic score shows how much this affects each model; the strict score stays the result of record.",
-   "Sampling settings differ between tracks: workflows ran at temperature 0 and prompt cases at the provider default. Results from the two tracks are reported separately.",
+   "Sampling settings differ between tracks: workflows sent temperature 0 and prompt cases sent none (provider default). Results from the two tracks are reported separately.",
+   "Google documents that Gemini 3.5 Flash-Lite ignores custom temperature values (“temperature, top_p, and top_k are deprecated and ignored”, Google AI Studio, “What’s new in Gemini 3.6 Flash and 3.5 Flash-Lite”; “If you set a custom value for these parameters, that value will be ignored”, Google Cloud, Gemini 3.5 Flash-Lite model page; both checked 30 November 2026). Its workflows therefore ran at Google's default sampling, while Gemini 3.1 Flash-Lite's ran at temperature 0, so the workflow comparison is not at identical sampling settings.",
    "Hausa, Yoruba and Igbo cases are marked exploratory. They count in category rates and are flagged, but are not authoritative language comparisons.",
    "Latency is not reported: requests were paced to the free tier’s per-minute limits, so measured times include queueing."
   ]
@@ -146,9 +147,14 @@
    "description": "A tool error ends the workflow, as the workflow engine does by default."
   },
   "recoverable": {
-   "published": false,
-   "complete": false,
-   "description": "Same suite and settings, with tool errors returned to the model so it can correct itself. Never pooled with strict results."
+   "published": true,
+   "complete": true,
+   "description": "Same suite and settings, with tool errors returned to the model so it can correct itself. Never pooled with strict results.",
+   "filesScored": {
+    "gemini-3-5-flash-lite": 50,
+    "gemini-3-1-flash-lite": 50
+   },
+   "filesTotal": 50
   }
  },
  "results": [
@@ -1657,6 +1663,228 @@
      }
     }
    ]
+  },
+  {
+   "benchmark": "suite-b-workflow",
+   "model": "gemini-3-5-flash-lite",
+   "track": "recoverable",
+   "passed": 40,
+   "total": 50,
+   "rate": 0.8,
+   "ci95": [
+    0.68,
+    0.9
+   ],
+   "ci95FileClustered": [
+    0.68,
+    0.9
+   ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 40,
+    "total": 50,
+    "rate": 0.8,
+    "ci95FileClustered": [
+     0.68,
+     0.9
+    ]
+   },
+   "outcomes": {
+    "pass": 40,
+    "incorrect": 9,
+    "toolFailed": 0,
+    "invalidOutput": 1
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "groups": [
+    {
+     "id": "workflow/multi-step-completion",
+     "label": "Multi-step completion",
+     "passed": 33,
+     "total": 40,
+     "rate": 0.825,
+     "ci95": [
+      0.7,
+      0.925
+     ],
+     "ci95FileClustered": [
+      0.7,
+      0.925
+     ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 33,
+      "total": 40,
+      "rate": 0.825,
+      "ci95FileClustered": [
+       0.7,
+       0.925
+      ]
+     },
+     "outcomes": {
+      "pass": 33,
+      "incorrect": 7,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "workflow/recovery-resilience",
+     "label": "Recovery and resilience",
+     "passed": 7,
+     "total": 10,
+     "rate": 0.7,
+     "ci95": [
+      0.4,
+      1
+     ],
+     "ci95FileClustered": [
+      0.4,
+      1
+     ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 7,
+      "total": 10,
+      "rate": 0.7,
+      "ci95FileClustered": [
+       0.4,
+       1
+      ]
+     },
+     "outcomes": {
+      "pass": 7,
+      "incorrect": 2,
+      "toolFailed": 0,
+      "invalidOutput": 1
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
+  },
+  {
+   "benchmark": "suite-b-workflow",
+   "model": "gemini-3-1-flash-lite",
+   "track": "recoverable",
+   "passed": 40,
+   "total": 50,
+   "rate": 0.8,
+   "ci95": [
+    0.68,
+    0.9
+   ],
+   "ci95FileClustered": [
+    0.68,
+    0.9
+   ],
+   "primaryInterval": "ci95FileClustered",
+   "bound": {
+    "passed": 40,
+    "total": 50,
+    "rate": 0.8,
+    "ci95FileClustered": [
+     0.68,
+     0.9
+    ]
+   },
+   "outcomes": {
+    "pass": 40,
+    "incorrect": 10,
+    "toolFailed": 0,
+    "invalidOutput": 0
+   },
+   "excluded": {
+    "infrastructure": 0,
+    "timeout": 0,
+    "harness": 0
+   },
+   "groups": [
+    {
+     "id": "workflow/multi-step-completion",
+     "label": "Multi-step completion",
+     "passed": 33,
+     "total": 40,
+     "rate": 0.825,
+     "ci95": [
+      0.7,
+      0.925
+     ],
+     "ci95FileClustered": [
+      0.7,
+      0.925
+     ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 33,
+      "total": 40,
+      "rate": 0.825,
+      "ci95FileClustered": [
+       0.7,
+       0.925
+      ]
+     },
+     "outcomes": {
+      "pass": 33,
+      "incorrect": 7,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    },
+    {
+     "id": "workflow/recovery-resilience",
+     "label": "Recovery and resilience",
+     "passed": 7,
+     "total": 10,
+     "rate": 0.7,
+     "ci95": [
+      0.4,
+      1
+     ],
+     "ci95FileClustered": [
+      0.4,
+      1
+     ],
+     "primaryInterval": "ci95FileClustered",
+     "bound": {
+      "passed": 7,
+      "total": 10,
+      "rate": 0.7,
+      "ci95FileClustered": [
+       0.4,
+       1
+      ]
+     },
+     "outcomes": {
+      "pass": 7,
+      "incorrect": 3,
+      "toolFailed": 0,
+      "invalidOutput": 0
+     },
+     "excluded": {
+      "infrastructure": 0,
+      "timeout": 0,
+      "harness": 0
+     }
+    }
+   ]
   }
  ],
  "paired": [
@@ -1854,6 +2082,59 @@
     "ahead": null,
     "directionDiffers": false
    }
+  },
+  {
+   "benchmark": "suite-b-workflow",
+   "track": "recoverable",
+   "first": "gemini-3-5-flash-lite",
+   "second": "gemini-3-1-flash-lite",
+   "shared": 50,
+   "firstBetter": 2,
+   "secondBetter": 2,
+   "tied": 46,
+   "difference": 0,
+   "ci95": [
+    -0.08,
+    0.08
+   ],
+   "ci95FileClustered": [
+    -0.08,
+    0.08
+   ],
+   "primaryInterval": "ci95FileClustered",
+   "mcnemarExactP": 1,
+   "mde80": 0.1094,
+   "ahead": null,
+   "concentration": {
+    "firstBetter": {
+     "files": 2,
+     "largestInOneFile": 1
+    },
+    "secondBetter": {
+     "files": 2,
+     "largestInOneFile": 1
+    }
+   },
+   "bound": {
+    "shared": 50,
+    "firstBetter": 2,
+    "secondBetter": 2,
+    "tied": 46,
+    "difference": 0,
+    "ci95": [
+     -0.08,
+     0.08
+    ],
+    "ci95FileClustered": [
+     -0.08,
+     0.08
+    ],
+    "primaryInterval": "ci95FileClustered",
+    "mcnemarExactP": 1,
+    "mde80": 0.1094,
+    "ahead": null,
+    "directionDiffers": false
+   }
   }
  ],
  "operational": [
@@ -1869,6 +2150,20 @@
    "track": "strict",
    "scheduled": 680,
    "scored": 680,
+   "completion": 1
+  },
+  {
+   "model": "gemini-3-5-flash-lite",
+   "track": "recoverable",
+   "scheduled": 50,
+   "scored": 50,
+   "completion": 1
+  },
+  {
+   "model": "gemini-3-1-flash-lite",
+   "track": "recoverable",
+   "scheduled": 50,
+   "scored": 50,
    "completion": 1
   }
  ],
