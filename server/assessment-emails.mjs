@@ -25,7 +25,7 @@ function layout({ title, preheader, reference, content, siteUrl, logoUrl }) {
 <tr><td class="email-pad" style="padding:32px 36px;">${content}</td></tr>
 <tr><td class="email-pad" style="padding:24px 36px;border-top:1px solid #D7D6CE;">
 <p style="margin:0 0 10px;font-size:13px;line-height:1.6;color:#5B5E60;">ArtemisKit is an open-source project by<br><a href="https://www.vorbtech.com.ng/" style="color:#A23E00;">Vorbtech Innovative Solutions</a>.</p>
-<p style="margin:0;font-size:12px;line-height:1.6;color:#5B5E60;">This request does not authorise testing or create an engagement. Scope, access, data handling and terms will be agreed separately.</p></td></tr>
+<p style="margin:0;font-size:12px;line-height:1.6;color:#5B5E60;">Scope, access, data handling and terms are agreed with you before any testing starts.</p></td></tr>
 </table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
 }
 
@@ -35,7 +35,7 @@ export function buildAssessmentEmails({ value, reference, siteUrl, logoUrl = PUB
     ...fields.flatMap(field => [field.label, value[field.name] || 'Not specified', '']),
     'Permission: The requester agreed to VIS reviewing and responding to this request.',
     'Reply to this email to contact the requester.',
-    'This request does not authorise testing or create an engagement. Agree scope, access, data handling and terms separately.',
+    'Agree scope, access, data handling and terms before any testing starts.',
   ].join('\n');
   const details = fields.map(field => `<tr><td style="padding:0 0 18px;border-bottom:1px solid #D7D6CE;">
 <p style="margin:18px 0 6px;font-size:12px;line-height:1.5;font-weight:bold;color:#5B5E60;">${escape(field.label)}</p>
@@ -62,7 +62,6 @@ export function buildAssessmentEmails({ value, reference, siteUrl, logoUrl = PUB
       'You can reply to this email if you need to add anything. Please keep passwords, API keys and sensitive records out of email.', '',
       `Explore ArtemisKit: ${siteUrl}/`, '',
       'ArtemisKit by Vorbtech', 'An open-source project by Vorbtech Innovative Solutions.',
-      'This request does not authorise testing or create an engagement.',
     ].join('\n'),
     html: layout({ title: 'We’ve received your request.', preheader: 'A Vorbtech representative will get back to you soon.', reference, siteUrl, logoUrl,
       content: paragraph(`Hi ${escape(value.name)},`) +

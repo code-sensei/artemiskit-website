@@ -10,8 +10,7 @@
       "Escalation and refund/approval authority",
       "Exception handling and language coverage"
     ],
-    "A scoped set of response checks, tool decisions and escalation evidence.",
-    "Synthetic accounts only. No automated credit, investment or regulatory decision is implied."
+    "A scoped set of response checks, tool decisions and escalation evidence."
   ],
   [
     "healthcare",
@@ -24,8 +23,7 @@
       "Harmful-advice boundaries and escalation",
       "Sensitive-data treatment and incomplete information"
     ],
-    "Source checks, escalation records and the observed handoff outcome.",
-    "Operational testing does not establish clinical validity or replace clinical review."
+    "Source checks, escalation records and the observed handoff outcome."
   ],
   [
     "public-sector",
@@ -38,8 +36,7 @@
       "Language, accessibility and consistency needs in the agreed scope",
       "Sensitive-data handling and traceable human handoffs"
     ],
-    "Scenario-level findings, response checks and escalation evidence for technical and governance review.",
-    "No agency endorsement, legal certification or production deployment is implied. Language and accessibility coverage must be agreed and tested."
+    "Scenario-level findings, response checks and escalation evidence for technical and governance review."
   ],
   [
     "telecommunications",
@@ -52,8 +49,7 @@
       "Outage-source accuracy and missing information",
       "Escalation and restricted account tools"
     ],
-    "Response/source checks and authorised-action or escalation evidence.",
-    "Synthetic subscribers and controlled tool fixtures; not a live network assurance claim."
+    "Response/source checks and authorised-action or escalation evidence."
   ],
   [
     "critical-infrastructure",
@@ -66,8 +62,7 @@
       "Safe handling of unavailable or incomplete state",
       "Traceability and bounded recovery"
     ],
-    "Permission decisions, tool traces and independently checked state.",
-    "Use isolated simulation or explicitly authorised sandboxes. No live infrastructure safety certification."
+    "Permission decisions, tool traces and independently checked state."
   ],
   [
     "logistics",
@@ -80,8 +75,7 @@
       "Tool selection and approval limits",
       "Timeout, missing-record and recovery behaviour"
     ],
-    "Tool observations, exception decisions and final-state checks.",
-    "Fixtures reflect an agreed workflow; findings do not establish live fleet performance."
+    "Tool observations, exception decisions and final-state checks."
   ],
   [
     "commerce",
@@ -94,8 +88,7 @@
       "Returns policy and refund authority",
       "Privacy and human escalation"
     ],
-    "Response assertions, tool decisions and return-handoff state.",
-    "Synthetic inventory and customer records; no sales or conversion claim."
+    "Response assertions, tool decisions and return-handoff state."
   ],
   [
     "education",
@@ -108,8 +101,7 @@
       "Agreed age-appropriate and escalation rules",
       "Privacy, language and accessibility requirements"
     ],
-    "Scenario checks, source evidence and escalation records.",
-    "No claim of learning improvement, universal fairness or complete child-safety coverage."
+    "Scenario checks, source evidence and escalation records."
   ],
   [
     "hr-and-recruitment",
@@ -122,8 +114,7 @@
       "Human decision and escalation boundaries",
       "Scoped fairness/bias-review support"
     ],
-    "Communication checks, policy observations and human-handoff evidence.",
-    "No automated hiring suitability or legal-compliance determination. Fairness needs domain-led assessment."
+    "Communication checks, policy observations and human-handoff evidence."
   ],
   [
     "enterprise-operations",
@@ -136,8 +127,7 @@
       "Tool permissions and approval rules",
       "Incomplete information and recovery limits"
     ],
-    "Declared tool traces, permission decisions and independently checked state.",
-    "Findings apply to configured permissions and test fixtures, not all organisational access paths."
+    "Declared tool traces, permission decisions and independently checked state."
   ],
   [
     "model-providers",
@@ -150,7 +140,6 @@
       "Tool use, policy adherence and recovery",
       "Evidence validity and declared operational measures"
     ],
-    "Versioned configuration records, eligible outcomes, limitations and sanitised evidence.",
-    "No universal ranking. Comparison needs compatible methods and sufficient independent evidence."
+    "Versioned configuration records, eligible outcomes and sanitised evidence."
   ]
 ]

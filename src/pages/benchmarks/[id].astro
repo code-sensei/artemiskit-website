@@ -48,7 +48,7 @@ const article = {
     </div>
 
     <section class="ak-ev-section" aria-labelledby="results">
-      <header><div><h2 id="results">Results</h2><p>Share of runs passing every check. Ordered within each chart; compare only within the same condition.</p></div></header>
+      <header><div><h2 id="results">Results</h2><p>Share of runs passing every check. Ordered within each chart.</p></div></header>
       <ModelKey />
       <div class="ak-highlights">
         {b.conditions.map((c) => (
@@ -76,20 +76,15 @@ const article = {
     </section>
 
     <section class="ak-ev-section" aria-labelledby="method">
-      <header><div><h2 id="method">How it is graded and what it does not show</h2></div></header>
+      <header><div><h2 id="method">How it is graded</h2></div></header>
       <div class="ak-two">
         <div class="ak-ev-prose">
           <h3>Grading</h3>
           <p>{b.graders} No model grades another model. Rate limits and gateway errors are retried and never counted as failures.</p>
-          <h3>Settings</h3>
-          <p>{evaluation.evaluation.settings}</p>
         </div>
         <div class="ak-ev-prose">
-          <h3>Limitations</h3>
-          <ul>
-            {b.status !== 'stable' && <li>Synthetic rulebook and synthetic data.</li>}
-            {evaluation.evaluation.limitations.slice(0, 2).map((l) => <li>{l}</li>)}
-          </ul>
+          <h3>Settings</h3>
+          <p>{evaluation.evaluation.settings}</p>
           <p>Full context is in the <a href={`/reports/${evaluation.evaluation.reportSlug}/`}>{evaluation.evaluation.title}</a>.</p>
         </div>
       </div>

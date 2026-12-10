@@ -2,14 +2,14 @@
 import Layout from '../../layouts/Layout.astro';
 import '../../styles/evals.css';
 import { evaluations, modelName, formatDate } from '../../lib/evals';
-const description = 'ArtemisKit evaluation reports: model regression and assurance findings with method, confirmed results, reproductions and limitations.';
+const description = 'ArtemisKit evaluation reports: model regression and assurance findings with method, confirmed results and reproductions.';
 ---
 <Layout title="Reports: Model Evaluation Findings — ArtemisKit" description={description}
   breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Reports', url: '/reports/' }]}>
   <section class="ak-ev-head"><div class="ak-wrap">
     <nav class="ak-ev-crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Reports</span></nav>
     <h1>Evaluation reports</h1>
-    <p class="ak-answer">ArtemisKit reports explain what an evaluation found, how it was measured and what it cannot show.
+    <p class="ak-answer">ArtemisKit reports explain what an evaluation found and how it was measured.
       Each one lists confirmed regressions and improvements, gives single-request reproductions, and links to the
       benchmark data behind every number. A downloadable PDF accompanies each report.</p>
   </div></section>
