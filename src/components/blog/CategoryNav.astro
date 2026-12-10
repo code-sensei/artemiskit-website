@@ -1,0 +1,12 @@
+---
+import { CATEGORIES } from '../../lib/blog-meta.mjs';
+interface Props { current?: string }
+const { current } = Astro.props;
+---
+<nav class="ak-blog-nav" aria-label="Blog categories">
+  <a href="/blog/" aria-current={current ? undefined : 'page'}>All posts</a>
+  {Object.entries(CATEGORIES).map(([slug, { label }]) => (
+    <a href={`/blog/category/${slug}/`} aria-current={current === slug ? 'page' : undefined}>{label}</a>
+  ))}
+  <a class="ak-blog-rss" href="/blog/rss.xml">RSS</a>
+</nav>

@@ -1,0 +1,26 @@
+---
+import type { GetStaticPaths, Page } from 'astro';
+import Layout from '../../../layouts/Layout.astro';
+import CategoryNav from '../../../components/blog/CategoryNav.astro';
+import PostList from '../../../components/blog/PostList.astro';
+import { POSTS_PER_PAGE, getPosts, type Post } from '../../../lib/blog';
+import '../../../styles/blog.css';
+
+// Page 1 is /blog/ itself.
+export const getStaticPaths = (async ({ paginate }) =>
+  paginate(await getPosts(), { pageSize: POSTS_PER_PAGE }).filter((path) => Number(path.params.page) > 1)) satisfies GetStaticPaths;
+const { page } = Astro.props as { page: Page<Post> };
+const newer = page.currentPage === 2 ? '/blog/' : `/blog/page/${page.currentPage - 1}/`;
+---
+<Layout title={`Blog, page ${page.currentPage} — ArtemisKit`} description={`Earlier posts from the ArtemisKit blog, page ${page.currentPage} of ${page.lastPage}.`}
+  breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Blog', url: '/blog/' }, { name: `Page ${page.currentPage}`, url: `/blog/page/${page.currentPage}/` }]}>
+  <section class="ak-wrap ak-blog-head"><h1>Earlier posts</h1><p>Page {page.currentPage} of {page.lastPage}</p></section>
+  <div class="ak-wrap ak-blog-body">
+    <CategoryNav />
+    <PostList posts={page.data} />
+    <p class="ak-blog-pages">
+      <a href={newer}><span aria-hidden="true">←</span> Newer posts</a>
+      {page.currentPage < page.lastPage && <a href={`/blog/page/${page.currentPage + 1}/`}>Older posts <span aria-hidden="true">→</span></a>}
+    </p>
+  </div>
+</Layout>

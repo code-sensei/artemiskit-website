@@ -16,6 +16,56 @@
       ],
       "destination": "https://www.artemiskit.dev/:path*",
       "permanent": true
+    },
+    {
+      "source": "/blog/:post(ai-fraud-12-billion-losses-2025|github-copilot-security-vulnerabilities|healthcare-ai-testing-case-study|klarna-ai-customer-service-failure|legal-ai-hallucination-sanctions-2025|salesloft-drift-supply-chain-attack|volkswagen-cariad-ai-software-failure)",
+      "destination": "/blog/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/:post(ai-fraud-12-billion-losses-2025|github-copilot-security-vulnerabilities|healthcare-ai-testing-case-study|klarna-ai-customer-service-failure|legal-ai-hallucination-sanctions-2025|salesloft-drift-supply-chain-attack|volkswagen-cariad-ai-software-failure)/",
+      "destination": "/blog/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/case-studies",
+      "destination": "/blog/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/case-studies/",
+      "destination": "/blog/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/security-news",
+      "destination": "/blog/category/news/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/security-news/",
+      "destination": "/blog/category/news/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/:old(tutorials|engineering)",
+      "destination": "/blog/category/guides/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/:old(tutorials|engineering)/",
+      "destination": "/blog/category/guides/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/changelog",
+      "destination": "/blog/category/releases/",
+      "permanent": false
+    },
+    {
+      "source": "/blog/category/changelog/",
+      "destination": "/blog/category/releases/",
+      "permanent": false
     }
   ]
 }

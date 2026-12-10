@@ -1,0 +1,46 @@
+---
+title: "Same score, different behaviour"
+description: "Two versions of one model scored almost the same on 407 cases. One of them had started masking customer emails before saving them."
+pubDate: 2026-12-12
+category: evaluations
+tags:
+  - ling
+  - model-upgrades
+  - regression-testing
+---
+
+In November we tested two versions of Ling, a model from Ant Group, on 407 workflow cases. The older version, Ling-3.1-flash, passed 92.4%. The newer one, Ling-3.2-flash, passed 91.0%.
+
+Looking case by case, the new version did better on 20, worse on 20 and the same on 367. On those numbers the upgrade is a coin toss, and you might approve it without another thought.
+
+Then we read what the new version was sending.
+
+## The email it wouldn't write down
+
+In one test, an assistant has to save a customer's email address to a CRM record. The older version saved `customer@example.test` as written.
+
+With thinking turned on, the newer version saved this:
+
+```
+cus***@example.test
+```
+
+It did that in 20 of 20 runs. The call to the CRM was valid and nothing raised an error. In a real system, the record would now hold an address that nobody can write to, and you'd find out when a customer asked why they never heard back.
+
+## Why the score missed it
+
+The 407 cases covered three kinds of work, and saving contact details wasn't one of them. The score was an accurate answer to a question that didn't include this job.
+
+A second thing hides in an average. "Twenty better, twenty worse" nets out to zero, but your users don't experience the average. If your product depends on one of the twenty that got worse, then for you the upgrade is a step back.
+
+The change was also narrow. Phone numbers and account numbers were copied exactly in 80 of 80 runs. Only email addresses were masked, so a quick check with the wrong field would have looked fine.
+
+## What to do before you upgrade
+
+**Compare case by case.** Ask which cases changed as well as what the total was. ArtemisKit's [`compare` command](/docs/cli/commands/compare/) takes two saved runs.
+
+**Test what gets written.** If your AI saves, sends or updates something, check the exact value that reaches the other system. A reply that reads well tells you nothing about the record.
+
+**Cover the jobs you can't afford to lose.** List the five actions that would hurt most if they quietly changed, and write a case for each. Run those on every upgrade, whatever the headline score says.
+
+The [full report](/reports/ling-3-2-flash-regression/) has every finding, the method and the numbers.

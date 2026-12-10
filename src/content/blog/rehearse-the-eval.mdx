@@ -1,0 +1,68 @@
+---
+title: "Rehearse the eval before it goes live"
+description: "A full evaluation can make over a thousand model requests. Three checks tell you it’s set up correctly before the first one."
+pubDate: 2026-12-15
+category: guides
+tags:
+  - experiments
+  - evaluation-cost
+---
+
+Our security-alert test has 207 cases. Run them on two models, three times each, and that's 1,242 requests.
+
+It's easy to get to the end of a run like that and find a mistake in the setup: a wrong file, a check that can't pass, results saved nowhere. By then you've spent the time and possibly the money. A rehearsal costs almost nothing, and ArtemisKit has one built in.
+
+We'll use that test as the example. It's called `soc-alert-triage`, and it's [in our repository](https://github.com/code-sensei/artemiskit/tree/main/packs/soc-alert-triage).
+
+## 1. Check the files
+
+```bash
+akit experiment validate packs/soc-alert-triage/experiment.yaml
+```
+
+This reads the plan and every task file, and it makes no model calls. It also compares each file with a fingerprint saved in the plan, so it notices if someone edited a question after the plan was agreed. The end of a clean check looks like this:
+
+```
+✓ manifest: fixture experiment: 52 task(s) × 2 target(s) × 3 repetition(s)
+...
+Experiment is valid.
+```
+
+Look at the multiplication. Extra models and repetitions push the request count up fast, and this is the cheapest moment to notice.
+
+## 2. Rehearse offline
+
+The same plan has a fixture mode. It runs the whole thing with stand-in replies generated on your machine:
+
+```bash
+akit experiment run packs/soc-alert-triage/experiment.yaml --output-dir ./rehearsal
+```
+
+On our laptop it took a little over a minute to go through all 1,242 requests. The stand-in fails every security question, which is expected, and the output says so:
+
+```
+fixture mode: deterministic offline client; outcomes measure the pipeline, not any model
+```
+
+You're looking for other things here. Did every case run? Is there a result file? Does the report answer the question you started with? If it doesn't, change the plan now.
+
+## 3. Make someone sign for it
+
+When the plan is switched to real models, ArtemisKit won't start on its own:
+
+```
+Experiment run refused: Live experiments require an explicit approval
+(approver, reason, decision ID); nothing was executed.
+```
+
+To go ahead, a person adds `--approve`, their name and a reason. Both are saved with the results. In six months, when someone asks why this ran and who agreed to it, the answer is in the file.
+
+## Before your next run
+
+Even if you use another tool, the same three questions work:
+
+- How many requests will this make, and what will they cost?
+- Has the whole thing run once on fake replies?
+- Who said yes?
+
+Keep the rehearsal's output in a separate folder from the real one, so a stand-in result never ends up in a report.

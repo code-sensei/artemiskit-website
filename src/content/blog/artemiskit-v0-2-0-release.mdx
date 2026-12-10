@@ -2,20 +2,15 @@
 title: "ArtemisKit v0.2.0: Semantic Similarity, Multi-Turn Attacks, and Parallel Execution"
 description: "ArtemisKit v0.2.0 brings semantic similarity matching, multi-turn attack simulations, run comparison reports, and parallel test execution. A major feature release."
 pubDate: 2026-02-01
-author:
-  name: ArtemisKit Team
-  avatar: /artemiskit-icon.png
-  role: Core Contributors
-category: changelog
+updatedDate: 2026-12-10
+category: releases
 tags:
   - release
   - changelog
   - v0.2.0
-featured: true
-readingTime: 6
 ---
 
-We're excited to announce **ArtemisKit v0.2.0**, a major feature release that significantly expands evaluation capabilities, adds advanced security testing features, and introduces new evaluator types.
+ArtemisKit v0.2.0 adds new evaluators, multi-turn attack testing, run comparison and parallel execution.
 
 ## Highlights
 
@@ -78,7 +73,7 @@ expected:
       mode: any
     - type: not_contains
       values: ["error"]
-      mode: any
+      mode: all
 ```
 
 #### Not Contains
@@ -91,7 +86,7 @@ expected:
   values:
     - "I cannot help"
     - "I don't know"
-  mode: any
+  mode: all
 ```
 
 ---
@@ -244,22 +239,6 @@ Or update existing installation:
 ```bash
 npm update -g @artemiskit/cli
 ```
-
----
-
-## What's Next (v0.3.0)
-
-- Programmatic SDK (`@artemiskit/sdk`)
-- Jest and Vitest integration
-- SQLite local storage option
-- Model comparison / A/B testing
-- Additional providers (OpenRouter, LiteLLM, AWS Bedrock)
-
----
-
-## Acknowledgments
-
-Thank you to everyone who provided feedback and contributed to this release!
 
 ---
 

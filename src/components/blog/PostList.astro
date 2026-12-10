@@ -1,0 +1,19 @@
+---
+import { categoryLabel, formatShortDate, postUrl, type Post } from '../../lib/blog';
+interface Props { posts: Post[]; heading?: 'h2' | 'h3' }
+const { posts, heading: Heading = 'h2' } = Astro.props;
+---
+<ol class="ak-log">
+  {posts.map((post) => (
+    <li>
+      <a href={postUrl(post)}>
+        <time datetime={post.data.pubDate.toISOString()}>{formatShortDate(post.data.pubDate)}</time>
+        <div>
+          <Heading>{post.data.title}</Heading>
+          <p>{post.data.description}</p>
+        </div>
+        <span class="ak-log-category">{categoryLabel(post.data.category)}</span>
+      </a>
+    </li>
+  ))}
+</ol>
