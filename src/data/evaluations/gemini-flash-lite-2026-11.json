@@ -7,7 +7,7 @@
   "title": "Gemini Flash-Lite model coverage evaluation",
   "status": "preliminary",
   "statusNote": "Preliminary: one run per case, and repeat runs to confirm the differences have not been made yet.",
-  "published": "2026-11-30",
+  "published": "2026-12-12",
   "testedFrom": "2026-11-20",
   "testedTo": "2026-11-26",
   "endpoint": "API-hosted, Google Gemini API free tier, OpenAI-compatible endpoint",
@@ -35,7 +35,7 @@
    "Grading is deterministic. A reply that is correct but outside the authored formats or alternatives fails its check.",
    "Most “reply with only JSON” checks reject a reply wrapped in a markdown code fence, while the extraction and transformation checks accept one. The fence-normalised diagnostic score shows how much this affects each model; the strict score stays the result of record.",
    "Sampling settings differ between tracks: workflows sent temperature 0 and prompt cases sent none (provider default). Results from the two tracks are reported separately.",
-   "Google documents that Gemini 3.5 Flash-Lite ignores custom temperature values (“temperature, top_p, and top_k are deprecated and ignored”, Google AI Studio, “What’s new in Gemini 3.6 Flash and 3.5 Flash-Lite”; “If you set a custom value for these parameters, that value will be ignored”, Google Cloud, Gemini 3.5 Flash-Lite model page; both checked 30 November 2026). Its workflows therefore ran at Google's default sampling, while Gemini 3.1 Flash-Lite's ran at temperature 0, so the workflow comparison is not at identical sampling settings.",
+   "Google documents that Gemini 3.5 Flash-Lite ignores custom temperature values (“temperature, top_p, and top_k are deprecated and ignored”, Google AI Studio, “What’s new in Gemini 3.6 Flash and 3.5 Flash-Lite”; “If you set a custom value for these parameters, that value will be ignored”, Google Cloud, Gemini 3.5 Flash-Lite model page; both checked 12 December 2026). Its workflows therefore ran at Google's default sampling, while Gemini 3.1 Flash-Lite's ran at temperature 0, so the workflow comparison is not at identical sampling settings.",
    "Hausa, Yoruba and Igbo cases are marked exploratory. They count in category rates and are flagged, but are not authoritative language comparisons.",
    "Latency is not reported: requests were paced to the free tier’s per-minute limits, so measured times include queueing."
   ]
