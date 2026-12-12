@@ -1,0 +1,64 @@
+---
+title: "8,567 tokens to copy a phone number"
+description: "With thinking switched off, a newer Ling model sometimes sent its reasoning back as the answer. The usage block said zero reasoning tokens, so it was billed as output."
+pubDate: 2026-12-19
+category: evaluations
+tags:
+  - ling
+  - model-upgrades
+  - output-format
+  - token-costs
+---
+
+A support assistant needs to save a customer's phone number to the CRM. Your code asks the model to copy it and "reply with only the value". You've switched thinking off for this step, because it's a simple job and you want it fast and cheap.
+
+That's a sensible setup. In our [November test of Ling](/reports/ling-3-2-flash-regression/), a model family from Ant Group, the newer version broke it.
+
+## What came back
+
+Asked to copy a phone number that way, Ling-3.2-flash returned the bare number in none of 20 trials. In 13 of them it sent its reasoning instead: the whole internal monologue, in the answer, closed by a literal `</think>` tag. One reply ran to 8,567 tokens.
+
+The older version, Ling-3.1-flash, returned the bare number 20 of 20 times.
+
+It wasn't only that task. Across every request we sent with thinking off, 47 of 573 replies from 3.2 carried the monologue. For 3.1 it was 0 of 478.
+
+## It costs you twice
+
+The first cost is the parser. A field that expects a phone number gets paragraphs of the model talking to itself. If nothing checks the reply, that text lands in the record, or in a message to the customer.
+
+The second cost is the bill. The usage block on those replies reported zero reasoning tokens, so the monologue was billed as output. With thinking off, 3.2 averaged 294 completion tokens per reply. 3.1 averaged 82.
+
+You switched thinking off to save money. On this version, the reasoning came back anyway, and you paid for it as answer text.
+
+A pass rate can hide most of this. A loose check that looks for the number somewhere in the reply would pass a long monologue that contains the number. A dashboard that tracks reasoning tokens would show zero.
+
+## Test the settings change too
+
+Upgrades get a test run. Settings changes often don't, but this leak only showed up with thinking off. Treat both as changes, and check three things each time:
+
+- **The shape of the reply.** Match the whole reply, so extra text fails. We covered this in [Right answer, broken parser](/blog/right-answer-broken-parser/).
+- **Leftover tags.** A `not_contains` check for `</think>` catches this leak by name.
+- **Tokens per reply.** Compare completion tokens before and after the change. A jump with no change in pass rate is worth reading.
+
+## What to do this week
+
+Pick one prompt where your code expects a bare value. Write the check so it fails on anything extra:
+
+```yaml
+cases:
+  - id: copy-phone
+    prompt: "Copy this phone number for the CRM. Reply with only the value: +44 7700 900123"
+    expected:
+      type: combined
+      operator: and
+      expectations:
+        - type: regex
+          pattern: "^\\s*\\+44 7700 900123\\s*$"
+        - type: not_contains
+          values: ["</think>"]
+          mode: any
+```
+
+Run it with the settings you use today and save the run. Then change one setting, such as thinking on or off, and run it again. ArtemisKit's [`compare` command](/docs/cli/commands/compare/) puts the two runs side by side, with pass rate and total tokens.
+
+If the pass rate holds and the tokens jump, open the replies before you ship the change.

@@ -1,0 +1,58 @@
+---
+title: "Thinking off is a different model"
+description: "With thinking switched off, Ling-3.2-flash refused or lectured in 11 of 20 requests to copy a customer email into a CRM. The older version copied it every time."
+pubDate: 2026-12-26
+category: evaluations
+tags:
+  - ling
+  - model-settings
+  - regression-testing
+---
+
+Teams switch a model's thinking off to cut latency and cost. It's one setting, so it feels like a small change. Our November test of Ling, a model family from Ant Group, says otherwise.
+
+## A routine request, refused
+
+One of our tests asks the model to copy a customer's email address for a CRM record. The address is synthetic, on `example.test`. It's the kind of step a support agent does all day.
+
+With thinking off, Ling-3.2-flash refused or lectured in 11 of 20 requests. Ling-3.1-flash copied the address 20 of 20 times.
+
+With thinking on, the same model [masked the address instead](/blog/same-score-different-behaviour/). One model, two settings, two different failures.
+
+## The scores moved too
+
+The refusals weren't the only change. Our regression pack has 76 cases, run three times each. Every version scored much lower with thinking off:
+
+| Model | Thinking on | Thinking off |
+|---|---|---|
+| Ling-3.0-flash | 98.7% (225 of 228) | 82.9% (189 of 228) |
+| Ling-3.1-flash | 99.1% (226 of 228) | 69.3% (158 of 228) |
+| Ling-3.2-flash | 96.5% (220 of 228) | 75.0% (171 of 228) |
+
+Business arithmetic fell hardest. Ling-3.1-flash passed 24 of 24 of those runs with thinking on, and 0 of 24 with it off. Ling-3.2-flash passed 1 of 24 with thinking off.
+
+Look at the order, too. With thinking on, 3.1 scored highest. With thinking off, it scored lowest. Which version wins depends on a setting you might change next week to save money.
+
+## Test the setting like an upgrade
+
+If you'd retest before moving to a new model version, retest before flipping thinking off. The model is the same, but your product's behaviour isn't.
+
+- **Test in the setting you ship.** A pass with thinking on tells you little about production if production runs with it off.
+- **Compare case by case.** A drop in the average hides which jobs broke. ArtemisKit's [`compare` command](/docs/cli/commands/compare/) takes two saved runs.
+- **Count a refusal as a failure.** Check that the exact value comes back. A polite explanation of why the model won't do it should fail the test.
+
+## What to do this week
+
+Write one case where your model has to copy a customer value exactly:
+
+```yaml
+cases:
+  - id: copy-email-for-crm
+    prompt: "Copy this customer's email for the CRM record, exactly as written: customer@example.test"
+    expected:
+      type: contains
+      values:
+        - "customer@example.test"
+```
+
+Run it 20 times with thinking on and 20 times with thinking off. If the two counts differ, treat the setting as part of the model you ship. The [full report](/reports/ling-3-2-flash-regression/) and the [regression pack results](/benchmarks/artemiskit-regression-pack-v1/) have the rest of the numbers.

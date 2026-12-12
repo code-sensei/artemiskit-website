@@ -1,0 +1,67 @@
+---
+title: "GPT-4o switches off on 14 January. Test the replacement on your job first"
+description: "OpenAI retires GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini in the API on 14 January. Here's how to run your own cases on the old and new model and see what changed."
+pubDate: 2026-12-30
+incidentDate: 2026-10-14
+category: news
+tags:
+  - model-upgrades
+  - regression-testing
+  - openai
+sources:
+  - title: "Deprecations"
+    publisher: "OpenAI API documentation, notice dated 14 October 2026"
+    url: https://developers.openai.com/api/docs/deprecations
+---
+
+OpenAI will shut down GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini in its API on 14 January 2027. The notice went up on its deprecations page on 14 October. It lists these snapshots:
+
+- `gpt-4o-2024-08-06` and `gpt-4o-2024-11-20`
+- `gpt-4o-mini-2024-07-18`
+- `gpt-4.1-2025-04-14`
+- `gpt-4.1-mini-2025-04-14`
+
+The recommended replacement for all of them is `gpt-6-luna`. Fine-tuned versions follow the same shutdown schedule as the models they're built on.
+
+That leaves about two weeks. OpenAI's own migration advice fits in two sentences: "Run representative requests against both models. Compare outputs, latency, and cost before switching production traffic to the replacement."
+
+Here's one way to do that.
+
+## Write down the jobs first
+
+Representative requests are your requests: the system prompt you actually ship, and the questions customers actually ask. Start with the jobs where a quiet change would hurt. For a support assistant, that's the refund it must decline after 30 days, the email address it must save to the CRM exactly as written, and the reply your code parses, where only a number will do.
+
+Write each one as a scenario case with a pass rule. If you haven't done that before, [Done is not passed](/blog/done-is-not-passed/) walks through the first one.
+
+## Run both models on the same cases
+
+Put the cases in one scenario file, then run it on the model you use now and on the replacement:
+
+```bash
+akit run support-jobs.yaml -p openai -m gpt-4o-2024-11-20
+akit run support-jobs.yaml -p openai -m gpt-6-luna
+```
+
+Each run prints a run ID and saves its results. If you lose track, `akit history` lists them. Then put the two runs side by side with ArtemisKit's `compare` command:
+
+```bash
+akit compare <old-run-id> <new-run-id> --html compare.html
+```
+
+The terminal shows success rate, median latency and tokens for both runs. The HTML report lists every case, marks which ones got better or worse, and lets you open the two responses next to each other.
+
+## Read the cases that changed
+
+Don't stop at the success rate. In November we tested [two versions of one model](/blog/same-score-different-behaviour/) that scored 92.4% and 91.0% on 407 cases. Twenty cases got better and twenty got worse. One of the worse ones was a CRM write where the newer version masked the customer's email address in 20 of 20 runs.
+
+Moving to a different model is a bigger change than a version bump, so expect more cases to move. For each one, ask a plain question: would this answer be fine in our product? Where it wouldn't, adjust the prompt and run the case again.
+
+## What to do this week
+
+Pick the job you'd least like to break, write one case for it, and run it on both models. Once the new model passes the cases you care about, save that run as your baseline:
+
+```bash
+akit baseline set <new-run-id>
+```
+
+From then on, `akit run support-jobs.yaml --baseline` checks each new run against it. The next model change starts with the comparison already set up.

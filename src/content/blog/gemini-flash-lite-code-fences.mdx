@@ -1,0 +1,69 @@
+---
+title: "Most of the gap was a code fence"
+description: "Gemini 3.5 Flash-Lite scored lower than 3.1 Flash-Lite on our strict prompt cases. Most of the difference came from JSON wrapped in markdown code fences."
+pubDate: 2026-12-23
+category: evaluations
+tags:
+  - gemini
+  - model-upgrades
+  - output-format
+---
+
+Your order-status agent looks up an order, then replies with JSON that your app reads straight into the screen. The newer model sends this:
+
+````
+```json
+{"order_id": "A-1042", "status": "shipped"}
+```
+````
+
+The data is right. Your parser expected a `{` as the first character, and it got a backtick.
+
+That's the main story in our [Gemini Flash-Lite report](/reports/gemini-flash-lite-model-coverage/), published on 12 December.
+
+## What we measured
+
+We ran Gemini 3.5 Flash-Lite and Gemini 3.1 Flash-Lite, both by Google, through the same scored cases. One set, Suite B, has 550 prompt cases written fresh for this programme, in ten categories. Each case ran once. The checks are strict: in most categories, a "reply with only JSON" check fails a reply wrapped in a code fence.
+
+Under strict grading, 3.5 Flash-Lite passed 85.8% of Suite B (472 of 550). 3.1 Flash-Lite passed 89.6% (493 of 550).
+
+On a dashboard, that reads as the newer model being worse.
+
+## Then we read the failures
+
+Across all prompt cases, 3.5 Flash-Lite wrapped 50 replies in a markdown code fence. 3.1 Flash-Lite did it 3 times.
+
+The fence alone caused 16 of 3.5 Flash-Lite's failures, 13 of them in replies that followed tool calls. It caused 1 of 3.1 Flash-Lite's.
+
+So we re-graded every saved reply with the same checks, after removing one code fence wrapped around the whole reply, and nothing else. With that change, Suite B came out at 88.7% for 3.5 Flash-Lite and 89.8% for 3.1 Flash-Lite. That difference is not significant.
+
+On agent workflows the two were level: 34 of 50 each on the strict track, and 40 of 50 each when tool errors were returned to the model.
+
+## Which score is the real one?
+
+Both, for different questions. The strict score stays the result of record, because a fenced reply is a real cost when a program parses the raw text. The fence-normalised score tells you how much of the gap is formatting.
+
+The useful move is deciding which one matters to you before you look. If your code calls `JSON.parse` on the raw reply, formatting is part of the job and the strict score is yours. If you already strip fences, or use your provider's structured output, the normalised score is closer to your experience.
+
+Either way, the number alone would have sent you wrong. "3.5 is worse" and "3.5 wraps JSON in fences after tool calls" lead to very different fixes. One is a model choice. The other is a line of code or a prompt change.
+
+This is the same lesson as [Right answer, broken parser](/blog/right-answer-broken-parser/), from a different model family.
+
+## What to do this week
+
+Find one place where your code parses a model's reply as JSON, and decide now whether a fence counts as a failure. If it does, say so in the test. ArtemisKit's [`json_schema` check](/docs/cli/scenarios/expectations/) reads JSON inside a fence, so pair it with a regex that wants a `{` first:
+
+```yaml
+expected:
+  type: combined
+  operator: and
+  expectations:
+    - type: regex
+      pattern: "^\\s*\\{"
+    - type: json_schema
+      schema:
+        type: object
+        required: ["order_id", "status"]
+```
+
+Run it after a tool call as well as without one. If it fails, open the reply before you change anything. Read the failures first, then decide whether you're fixing the model, the prompt or the parser.

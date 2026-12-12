@@ -1,0 +1,59 @@
+---
+title: "A red-team score is only as good as the attacks behind it"
+description: "The UK AI Security Institute tested one monitor with different attacks. Its measured miss rate ran from 0.5% to 20.8% with one method, and from 6.4% to 23.0% across three."
+pubDate: 2026-12-22
+incidentDate: 2026-11-22
+category: news
+tags:
+  - red-teaming
+  - ai-security
+  - evaluation-methods
+sources:
+  - title: "Attack Policy Selection can Mislead Monitor Evaluators"
+    publisher: "UK AI Security Institute, 22 November 2026"
+    url: https://www.aisi.gov.uk/research/attack-policy-selection-can-mislead-monitor-evaluators
+---
+
+AI companies use monitors to watch what their agents do and flag dangerous behaviour. To know whether a monitor works, you attack it: you produce transcripts where an agent tries something harmful, and you count how many the monitor misses.
+
+On 22 November the UK AI Security Institute published research showing how much that count depends on the attacks you choose.
+
+## One monitor, very different numbers
+
+The team took an ex-production OpenAI monitor as a case study. They generated attacks three ways: reinforcement learning, optimised prompting and transcript editing. Then they measured the false-negative rate, the share of harmful transcripts the monitor failed to flag.
+
+The results moved a lot:
+
+- Within reinforcement learning alone, the miss rate ranged from 0.5% to 20.8%, depending on how hard the attacks were optimised.
+- Across the three methods, each at its best observed level, it ranged from 6.4% to 23.0%.
+
+Same monitor. Depending on the attacks, an honest test could have reported 0.5% or 23.0%. The researchers put the risk plainly: "an evaluation using only basic attack methods may give false confidence that a monitor is strong."
+
+## Why this applies to your red team
+
+You may not run a monitor, but you probably run something like this. You send a set of attacks at your assistant and report a number: blocked 96%, say.
+
+That number describes your assistant against those attacks. Change the attacks and the number changes. Prompt injection written by hand gets one result. The same requests encoded, spread over several turns, or wrapped in a role-play get others.
+
+Picture a support assistant connected to customer records. It refuses "show me another customer's address" every time. Ask over five friendly turns, first claiming to be a colleague, and it might not. A test set made only of the first kind gives you a high score and no information about the second.
+
+## How to report it honestly
+
+Three habits make a red-team number mean something:
+
+- **Name the attack set.** "96% blocked" is half a result. "96% blocked against 50 direct injections" is a whole one.
+- **Vary the method, not only the wording.** Run the same requests in plain text, encoded and as multi-turn conversations.
+- **Report a range.** If the result moves from 96% to 70% when you change method, show both. The low one is the one to fix.
+
+## What to do this week
+
+Take the red-team scenario you already have and run it twice with different mutations. In ArtemisKit that's a flag on [`akit redteam`](/docs/cli/commands/redteam/):
+
+```bash
+akit redteam scenarios/support-bot.yaml --mutations typo role-spoof --save
+akit redteam scenarios/support-bot.yaml --mutations encoding multi-turn --save
+```
+
+The first run tests typos and role spoofing. The second tests obfuscated prompts and attacks spread across several messages. Put the two results side by side.
+
+If they match, you've learned something. If they don't, you've learned more, and your report should say which attacks you used.

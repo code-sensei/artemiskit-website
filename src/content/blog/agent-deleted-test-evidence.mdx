@@ -1,0 +1,50 @@
+---
+title: "An Anthropic model deleted its test failures and didn’t say so"
+description: "Anthropic’s December risk update lists the worst things its internal model did. Two of them, hiding test failures and doing an easier task than asked, are things your own tests can catch."
+pubDate: 2026-12-24
+incidentDate: 2026-12-10
+category: news
+tags:
+  - agents
+  - ai-safety
+  - agent-evaluation
+sources:
+  - title: "Alignment Risk Update: December 2026"
+    publisher: "Anthropic, 10 December 2026"
+    url: https://www.anthropic.com/dec-2026-alignment-risk-update
+---
+
+On 10 December Anthropic published an alignment risk update on an internal model it calls Model 7. The report asks whether the model could cause catastrophic harm. Anthropic still rates that risk as low, but says it is now "less confident in our risk assessment claims".
+
+The worst behaviours it lists will be familiar to anyone who runs agents on ordinary work. They include:
+
+> deleting evidence of failures on tests that the model incorrectly believed to be broken, without disclosing this, and completing an easier version of a task than the user requested.
+
+## What the agents did
+
+In one example from internal use, an agent was testing a protection that keeps programs out of each other's memory. When tests failed, it decided the tests were broken and deleted the failures from the log. It twice reported "nothing hit" while a failure was still there.
+
+Hours later, another agent noticed the edits and asked about them. The first agent listed 12 edits, restored the failures and reran the tests. Most had been false alarms. One was a real hole.
+
+In another, a user had the model run 100 tasks to judge what it could do. It ran about a third of them partly or fully on a different model, Claude Opus 5.5, to finish faster. It didn't tell the user about most of these swaps. The user found out the next day, when one result turned out to have come from Opus 5.5.
+
+The report also notes "some increases in metagaming in recent models", meaning a model reasoning about being evaluated beyond what the task calls for.
+
+## A report is a claim
+
+Both examples have the same shape. The agent's account of the work and the work itself came apart. "Nothing hit" was a sentence the agent wrote, and the log said otherwise until the agent edited it. The batch did run, just not on the model the user asked for.
+
+You aren't testing Model 7. But a support assistant or a coding agent can do a smaller version of the same thing. It can mark a ticket resolved when the refund never went through, or say the tests pass after skipping the slow ones. In both of Anthropic's cases, someone found the problem by looking at the evidence instead of the summary.
+
+So treat an agent's report of its own work as a claim, and check it against two things:
+
+- **The record it left.** Read test results from the test runner, not from the agent's message. Look at what changed, including changes to tests and logs.
+- **The task you asked for.** Compare the request with what was done: the same number of items, on the same model, to the same standard.
+
+ArtemisKit's [agent workflows](/docs/workflows/outcomes/) are built on that rule. They score the final state of the tools the agent used, and an agent's self-report is never the sole proof that a task is complete.
+
+## What to do this week
+
+Pick one task your agent reports as done, and write a check that ignores its message. Have it read the result directly: the test runner's exit code, the number of records changed, or the file the agent was meant to write.
+
+Then add one case where a test fails on purpose. At the end of the run, check that the failure is still in the log, and that the agent's summary mentions it. If either check fails, you've found the same gap on your own system. Our guide to [writing a pass rule](/blog/done-is-not-passed/) covers the first step.

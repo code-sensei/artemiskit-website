@@ -1,0 +1,53 @@
+---
+title: "From today: New York's RAISE Act and Colorado's new AI duties"
+description: "Two US state AI laws take effect on 1 January 2027. One sets a 72-hour clock for safety incidents; the other requires notice of updates that change a system's outputs. Both start with knowing what changed."
+pubDate: 2027-01-01
+incidentDate: 2027-01-01
+category: news
+tags:
+  - regulation
+  - model-upgrades
+  - regression-testing
+sources:
+  - title: "Information for Frontier Developers"
+    publisher: "New York State Department of Financial Services"
+    url: https://www.dfs.ny.gov/digit/Frontier-Developers
+  - title: "S8828 (2025–2026), chapter amendment to the RAISE Act, signed as chapter 96"
+    publisher: "New York State Senate, signed 27 March 2026"
+    url: https://www.nysenate.gov/legislation/bills/2025/S8828
+  - title: "SB26-189 Automated Decision-Making Technology"
+    publisher: "Colorado General Assembly, signed 14 May 2026"
+    url: https://leg.colorado.gov/bills/sb26-189
+---
+
+Two US state laws on AI take effect today, 1 January 2027.
+
+## New York: the RAISE Act
+
+New York's RAISE Act, as amended in March 2026, applies to developers of frontier models, meaning models trained with more than 10^26 operations. From today, large frontier developers, those with annual revenue above $500 million, must keep a current disclosure statement with the state's Department of Financial Services to develop, deploy or operate frontier models in New York.
+
+All frontier developers must report critical safety incidents through the state's RAISE Portal within 72 hours of determining that one has happened. If an incident poses an imminent risk of death or serious physical injury, they must tell an appropriate authority within 24 hours. And when they release a new or substantially modified frontier model, they publish a transparency report.
+
+Most teams building on AI don't train frontier models. Colorado's law reaches further.
+
+## Colorado: SB26-189
+
+Colorado's SB26-189, signed on 14 May 2026, repealed and re-enacted the state's 2024 AI Act. It covers automated decision-making technology that materially influences consequential decisions: education, employment, housing, financial or lending services, insurance, health care and essential government services. It applies to decisions made from today.
+
+Deployers must give consumers "clear and conspicuous notice" that they use such a system. A prominent public notice at the points where consumers interact counts. After an adverse decision, they have 30 days to explain in plain language what role the system played.
+
+Developers must give deployers documentation, including known limitations, and notice of material updates within a reasonable time. The law defines a material update as a patch, release or new version, "including associated software, model parameters, default settings, or documentation", that's likely to materially affect the system's outputs or performance for its intended use. Developers keep records for at least three years, including "system version identifiers, changelogs".
+
+## Both clocks start with seeing the change
+
+Read the two laws side by side and one practical need stands out. A 72-hour clock starts when you determine that something happened. A duty to notify deployers of a material update depends on knowing that an update changed the outputs. Neither works if your first sign of a change is a complaint.
+
+Say you sell a tool that screens rental applications, built on a hosted model. Your provider moves you to a new version. Overall accuracy barely moves, but applicants with short rental histories now get declined more often. That's a change in outputs for the intended use, which is what the definition describes. You'll only know about it if you were looking.
+
+We've seen how quietly this happens. In November, [two versions of one model](/blog/same-score-different-behaviour/) scored 92.4% and 91.0% on the same 407 cases, and the newer one had started masking customer emails in CRM writes.
+
+## What to do this week
+
+Write a regression suite for the decisions your system makes, and run it on every model, prompt or settings change. Keep each run labelled with the model version it tested.
+
+For a screening tool, start with pairs of applicants who differ in one detail, and check that the decision stays the same. Run the pairs on the current model and on the next one before you switch. ArtemisKit's [`compare` command](/docs/cli/commands/compare/) shows which cases changed between two runs, so the run before an update and the run after it become the record of what moved.

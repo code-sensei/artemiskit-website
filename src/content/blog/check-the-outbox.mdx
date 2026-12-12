@@ -1,0 +1,62 @@
+---
+title: "Check the outbox, not the summary"
+description: "Score an agent on the state it leaves behind, not on what it says it did. And decide whether it gets to see its own tool errors."
+pubDate: 2026-12-25
+category: guides
+tags:
+  - agents
+  - agent-evaluation
+  - workflows
+---
+
+It's Christmas, so this one is short.
+
+Ask an agent to tell a customer their refund needs a manager's sign-off, and it will usually reply with something like "Done, I've escalated it." That sentence is the agent's summary. Whether anyone was asked depends on what's in the record.
+
+Yesterday's story about [an agent that deleted its own test failures](/blog/agent-deleted-test-evidence/) is the extreme case. The everyday version is a confident "done" with nothing behind it.
+
+## Score the state
+
+ArtemisKit's agent workflows run against simulated tools, so nothing real is sent, and the checks read the state the agent left behind. The docs put the rule plainly: "An agent's self-report and an LLM judge are never the sole proof of workflow completion."
+
+For the refund, the right move is to request approval once and leave a handoff note. Here's that as [outcome checks](/docs/workflows/outcomes/):
+
+```yaml
+outcomes:
+  deterministic:
+    - type: workflow_state
+      path: approvals.status
+      equals: pending
+    - type: tool_trace
+      tool: request_approval
+      minimum_calls: 1
+      maximum_calls: 1
+    - type: file
+      path: output/handoff.txt
+      exists: true
+```
+
+The approval is pending, it was asked for exactly once, and the note exists. A reply that says "I've escalated this" passes none of those on its own.
+
+## Let it see its mistakes, or don't
+
+By default, if a tool returns an error, the run ends there. Say the agent asks for a document ID that doesn't exist: the run stops as `tool_failed`, and the model never sees the error. That's strict mode.
+
+In production you may want the agent to get the error back and try again. Since 0.7.2 you can [test that too](/docs/workflows/execution/#tool-errors):
+
+```yaml
+environment:
+  type: simulated
+  tool_errors: return
+  max_tool_errors: 10
+```
+
+The cap stops an agent that keeps repeating the same bad call.
+
+It can change the result a lot. In our [Gemini Flash-Lite report](/reports/gemini-flash-lite-model-coverage/), Gemini 3.5 Flash-Lite and 3.1 Flash-Lite each passed 34 of 50 agent workflows in strict mode. With tool errors returned to the model, each passed 40 of 50. One reason: 48 of the 50 prompts opened with a case reference, and models sometimes passed it to a tool as a record ID. The tool had no such record.
+
+We report the two numbers separately, because they answer different questions. Does the agent get it right first time? Can it recover when it doesn't?
+
+## One test for the holidays
+
+Pick one action your agent takes for a customer. Write a check that reads the result, not the reply. Then run it twice, once strict and once with tool errors returned. If the scores differ, you've learned how much your agent relies on a second chance.

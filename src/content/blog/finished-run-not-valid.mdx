@@ -1,0 +1,69 @@
+---
+title: "A finished run isn't a valid run"
+description: "One answer restarted itself 19 times and ran out of tokens. Here's what ArtemisKit does with a truncated answer, and why that run exited 5."
+pubDate: 2026-12-27
+category: guides
+tags:
+  - experiments
+  - exit-codes
+  - ci
+---
+
+In November we ran ArtemisKit's security-alert triage pack against a small open-weight model on a local machine. Thinking was off. The run finished with no timeouts and no errors.
+
+One of those responses never really ended. The model began a JSON answer, emitted a stray `</think>` tag partway through, and started the answer again. It did that 19 times, until it had used all 4,096 output tokens it was allowed. That one case took 189.5 seconds.
+
+## Not a pass, and not a fail
+
+What should a test do with an answer like that?
+
+Score it as a fail, and you're measuring the token cap, not the model's call on the alert. Drop it quietly, and your pass rate looks complete when it isn't. Either way, the number you report says something that didn't happen.
+
+ArtemisKit records it as a third thing: `invalid`, with the reason `response_truncated`. Invalid results stay out of the pass and fail rates, so the rate only counts answers that actually finished. The docs put it this way: a truncated response "measures the output cap or context size, not the target's decision."
+
+## The exit code tells you
+
+ArtemisKit calls each combination of task, model and repetition a coordinate. `akit experiment run` exits 0 only when every coordinate has a valid pass or fail. Failures still count as valid, so a run full of failed cases can exit 0. That's correct: the measurement worked, and the model failed.
+
+Our run exited 5. The CLI said "valid-measurement coverage incomplete".
+
+| Exit | `akit experiment run` |
+|---|---|
+| `0` | Every coordinate has a valid pass or fail |
+| `4` | Stopped early on a budget or usage limit |
+| `5` | Finished, but some coordinates are invalid, unsupported, excluded, errored or incomplete |
+
+As the [docs](/docs/cli/commands/experiment/#exit-codes) put it, "Finished" never means "passed". Read the summary or the report for outcomes.
+
+## What to change
+
+You have two options, both in the experiment file. Give the target more room:
+
+```yaml
+settings:
+  max_output_tokens: 8192
+```
+
+Or retry invalid results, inside the same coordinate:
+
+```yaml
+retry_policy: { max_attempts: 2, retry_on: [invalid] }
+```
+
+Raising the cap is the better first move when the model is simply long-winded. Retrying helps when the problem comes and goes. Neither fixes a model that loops, and that's worth knowing too.
+
+## What to do this week
+
+If ArtemisKit runs in your CI, look at how the step treats exit codes. A step that only checks for zero treats 5 like any other failure. Give it its own message:
+
+```sh
+akit experiment run experiment.yaml \
+  --approve --approved-by "ci" --reason "Nightly evaluation"
+status=$?
+if [ "$status" -eq 5 ]; then
+  echo "Finished, but some coordinates have no valid result"
+fi
+exit "$status"
+```
+
+Then open one report and find the invalid cases. If there are none, your rates cover the whole run. If there are some, you know which answers the rates leave out. Our guide to [rehearsing an eval](/blog/rehearse-the-eval/) covers the checks to run before a long experiment starts.
