@@ -79,17 +79,17 @@ const tableRows = (condition: Condition) => models.map((m) => {
 });
 
 const faq = [
-  { question: 'What does a leaderboard entry mean?', answer: 'An entry is one model, under one declared condition, on one versioned scenario set. It reports the share of runs that passed deterministic checks, the sample size and the settings. It describes that scenario only and does not establish a universal best or safest model.' },
-  { question: 'Is this a universal model ranking?', answer: 'No. Each chart orders models within a single benchmark and condition. Results from different benchmarks, settings or sample sizes should not be combined into one score, and ArtemisKit does not publish an overall index.' },
+  { question: 'What does a leaderboard entry mean?', answer: 'An entry is one model, under one declared condition, on one versioned scenario set. It reports the share of runs that passed deterministic checks, the sample size and the settings.' },
+  { question: 'How are models ordered?', answer: 'Each chart orders models within one benchmark and condition: highest pass rate first, or lowest first for latency and token use.' },
   { question: 'How are results graded?', answer: 'Every check is deterministic: regular expressions, JSON Schema constraints, tool-trace rules and tool fixtures that only answer exact arguments. No model grades another model. Transport failures such as rate limits are retried and never counted as model failures.' },
-  { question: 'Which models are listed?', answer: `Ling-3.0-flash, Ling-3.1-flash and Ling-3.2-flash from the ${latest.evaluation.title} (${formatDate(latest.evaluation.published)})${coverage ? `, and ${coverageModels.map((m) => m.attribution).join(' and ')} from the ${coverage.evaluation.title} (${formatDate(coverage.evaluation.published)})` : ''}. The two evaluations use different suites and settings, so compare models only within the same chart. Models are added as each evaluation completes and its method and limitations are published with the results.` },
+  { question: 'Which models are listed?', answer: `Ling-3.0-flash, Ling-3.1-flash and Ling-3.2-flash from the ${latest.evaluation.title} (${formatDate(latest.evaluation.published)})${coverage ? `, and ${coverageModels.map((m) => m.attribution).join(' and ')} from the ${coverage.evaluation.title} (${formatDate(coverage.evaluation.published)})` : ''}. More models are added as each evaluation completes.` },
   { question: 'Can I have my model or AI system evaluated?', answer: 'Yes. Request an AI Assurance assessment through the apply page. Every check runs as an ArtemisKit scenario, so results can be reproduced and rerun on later releases.' },
 ];
 
 const dataset = {
   '@type': 'Dataset',
   name: 'ArtemisKit scenario-specific model results',
-  description: 'Pass rates and operational measurements for language models on versioned ArtemisKit scenarios, graded deterministically, with settings and limitations stated per evaluation.',
+  description: 'Pass rates and operational measurements for language models on versioned ArtemisKit scenarios, graded deterministically, with settings stated per evaluation.',
   url: new URL('/leaderboard/', Astro.site).href,
   creator: { '@type': 'Organization', name: 'Vorbtech Innovative Solutions', url: 'https://www.vorbtech.com.ng/' },
   datePublished: newestReport.published,
@@ -97,7 +97,7 @@ const dataset = {
   distribution: [latest.evaluation.id, ...(coverage ? [coverage.evaluation.id] : [])].map((id) => (
     { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: new URL(`/data/evaluations/${id}.json`, Astro.site).href })),
 };
-const description = 'Scenario-specific results for language models on versioned ArtemisKit benchmarks: pass rates, latency and token use, graded deterministically, with settings and limitations beside every result.';
+const description = 'Scenario-specific results for language models on versioned ArtemisKit benchmarks: pass rates, latency and token use, graded deterministically, with settings beside every result.';
 ---
 <Layout title="Leaderboard: Scenario-Specific Model Results — ArtemisKit" description={description} faq={faq}
   breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Leaderboard', url: '/leaderboard/' }]} schema={[dataset]}>
@@ -106,8 +106,7 @@ const description = 'Scenario-specific results for language models on versioned 
       <nav class="ak-ev-crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Leaderboard</span></nav>
       <h1>Model results, scenario by scenario</h1>
       <p class="ak-answer">The ArtemisKit leaderboard shows how specific models perform on declared, versioned scenarios: real
-        workflows with deterministic checks, stated settings and published limitations. Each chart orders models within one
-        benchmark and condition only. It is not a universal ranking, so compare entries only where method, settings and sample match.</p>
+        workflows with deterministic checks and stated settings. Each chart orders models within one benchmark and condition.</p>
     </div></section>
 
     <div class="ak-wrap">
@@ -143,7 +142,7 @@ const description = 'Scenario-specific results for language models on versioned 
               return (
                 <ChartCard title={b.name} href={b.listed ? `/benchmarks/${b.id}/` : undefined} better="higher"
                   subtitle={`${b.cases} cases run on all models · thinking on`}
-                  foot={`New benchmark. ${b.runsPerCase} runs per case.`}>
+                  foot={`${b.runsPerCase} runs per case.`}>
                   <BarChart items={benchItems(id, c)} max={1} ticks={[0, 0.5, 1]} label={`${b.name} pass rate`} />
                 </ChartCard>
               );
@@ -217,11 +216,11 @@ const description = 'Scenario-specific results for language models on versioned 
       {coverage && (
         <section class="ak-ev-section" aria-labelledby="coverage">
           <header><div>
-            <h2 id="coverage">Gemini Flash-Lite on frozen suites <span class="ak-status-pill new">Preliminary</span></h2>
+            <h2 id="coverage">Gemini Flash-Lite on frozen suites</h2>
             <p>{coverageModels.map((m) => m.attribution).join(' and ')}, tested {formatRange(coverage.evaluation.testedFrom, coverage.evaluation.testedTo)} through the
               {' '}{coverage.evaluation.endpoint.replace(/^API-hosted, /, '')}. {coverage.evaluation.settings.reasoning[0].toUpperCase() + coverage.evaluation.settings.reasoning.slice(1)};
               max tokens {coverage.evaluation.settings.maxTokens.toLocaleString('en-GB')}; temperature {coverage.evaluation.settings.temperature.promptCases} for prompt cases,
-              {' '}{coverage.evaluation.settings.temperature.workflows}. One run per case, synthetic data, deterministic grading. These suites and settings differ from the Ling evaluation, so do not compare across the two.</p>
+              {' '}{coverage.evaluation.settings.temperature.workflows}. One run per case, deterministic grading.</p>
           </div></header>
           <ModelKey list={coverageModels.map((m) => ({ id: m.id, name: m.name, providerName: m.providerName, slot: coverageSlot(coverage, m.id) }))} />
           <div class="ak-highlights">
@@ -246,9 +245,8 @@ const description = 'Scenario-specific results for language models on versioned 
             {coveragePairedB && coveragePairedB.diagnostic && <> Most of the Suite B prompt-case gap ({signedPts(coveragePairedB.difference)} under strict grading) comes from code fences
               around JSON replies that otherwise pass the checks; the fence-normalised diagnostic score, which is never used for ranking, puts it at {signedPts(coveragePairedB.diagnostic.difference)}
               {coveragePairedB.diagnostic.ahead ? '' : ', not a significant difference'}.</>}
-            {' '}Results are preliminary: one run per case, and differences are not yet confirmed by repeat runs.
             {coverage.tracks.recoverable.published ? '' : ' Recoverable-track workflow results are not included in this release.'}
-            {' '}Method, per-category results and limitations are in the <a href={`/reports/${coverage.evaluation.reportSlug}/`}>report</a>;
+            {' '}Method and per-category results are in the <a href={`/reports/${coverage.evaluation.reportSlug}/`}>report</a>;
             download the <a href={`/data/evaluations/${coverage.evaluation.id}.json`}>dataset (JSON)</a>.</p>
         </section>
       )}
@@ -264,13 +262,10 @@ const description = 'Scenario-specific results for language models on versioned 
               <li>Pass and fail counts with the denominator and runs per case.</li>
               <li>Transport and unavailable measurements, kept apart from model failures.</li>
               <li>Operational measures only where valid evidence exists.</li>
-              <li>Data, language and coverage limitations, beside the result.</li>
             </ul>
           </div>
           <div class="ak-ev-prose">
-            <h3>Scope of the Ling regression evaluation</h3>
-            <ul>{latest.evaluation.limitations.map((l) => <li>{l}</li>)}</ul>
-            {coverage && <p>The Gemini Flash-Lite limitations, including one run per case and the strict-track case-reference issue, are listed in its <a href={`/reports/${coverage.evaluation.reportSlug}/`}>report</a>.</p>}
+            <h3>Where to go next</h3>
             <p>Browse the <a href="/benchmarks/">benchmarks</a>, read the <a href="/reports/">reports</a>, or see the
               <a href="/docs/workflows/outcomes/">outcome verification guide</a> and <a href="/docs/reference/reproducible-evidence/">reproducibility guide</a>.</p>
           </div>

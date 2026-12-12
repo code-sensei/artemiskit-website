@@ -2,7 +2,7 @@
 
 > ArtemisKit is an open-source AI evaluation and assurance toolkit by Vorbtech Innovative Solutions. It provides scenario-based testing and inspectable evidence.
 
-The CLI requires Bun. A result is scoped to the tested scenario and does not certify safety or compliance.
+The CLI requires Bun.
 
 ## Start here
 

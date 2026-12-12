@@ -2,7 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import '../../styles/evals.css';
 import { evaluations, coverageEvaluations, modelName, formatDate } from '../../lib/evals';
-const description = 'ArtemisKit evaluation reports: model regression and model coverage findings with method, results, denominators, reproductions and limitations.';
+const description = 'ArtemisKit evaluation reports: model regression and model coverage findings with method, results, denominators and reproductions.';
 
 /** One card per report, newest first, across both evaluation kinds. */
 const cards = [
@@ -15,8 +15,8 @@ const cards = [
     const perModel = e.benchmarks.reduce((n, b) => n + b.cases, 0);
     return {
       published: e.evaluation.published, href: `/reports/${e.evaluation.reportSlug}/`,
-      kind: e.evaluation.status === 'preliminary' ? 'Model coverage evaluation · preliminary' : 'Model coverage evaluation', title: e.evaluation.title,
-      summary: `${e.evaluation.status === 'preliminary' ? 'Preliminary results. ' : ''}${e.models.map((m) => m.attribution).join(' and ')} on two frozen ArtemisKit suites: prompt cases and agent workflows, with strict and fence-normalised scores, 95% intervals, denominators, settings and limitations.`,
+      kind: 'Model coverage evaluation', title: e.evaluation.title,
+      summary: `${e.models.map((m) => m.attribution).join(' and ')} on two frozen ArtemisKit suites: prompt cases and agent workflows, with strict and fence-normalised scores, 95% intervals, denominators and settings.`,
       meta: [`${e.models.length}`, 'models', `${perModel.toLocaleString('en-GB')}`, 'cases per model'],
     };
   }),
@@ -27,8 +27,8 @@ const cards = [
   <section class="ak-ev-head"><div class="ak-wrap">
     <nav class="ak-ev-crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Reports</span></nav>
     <h1>Evaluation reports</h1>
-    <p class="ak-answer">ArtemisKit reports explain what an evaluation found, how it was measured and what it cannot show.
-      Each one states its settings, sample sizes and limitations, and links to the dataset behind every number.
+    <p class="ak-answer">ArtemisKit reports explain what an evaluation found and how it was measured.
+      Each one states its settings and sample sizes, and links to the dataset behind every number.
       Regression reports also list confirmed regressions with single-request reproductions and a downloadable PDF.</p>
   </div></section>
   <div class="ak-wrap">

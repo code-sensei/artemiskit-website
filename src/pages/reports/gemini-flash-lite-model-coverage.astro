@@ -97,7 +97,7 @@ const aLosses = aLoser.id === first.id ? pA.secondBetter : pA.firstBetter;
 const aConcentration = aLoser.id === first.id ? pA.concentration.secondBetter : pA.concentration.firstBetter;
 
 const faq = [
-  { question: `Which of the two models did better?`, answer: `These results are preliminary, and they hold only for these suites as measured here. ${comparisonSentence('Suite A', pA)} ${comparisonSentence('Suite B prompt cases, strict grading', pB)} ${comparisonSentence('Strict-track workflows', pW)} Most of the Suite B gap comes from code fences around JSON replies. With one wrapping fence removed, the diagnostic difference is ${pts(dB.difference)} (95% interval ${ptsRange(ci(dB))}). Each case ran once, the data is synthetic and only text and tool use were tested, so this is not a general ranking.` },
+  { question: `Which of the two models did better?`, answer: `${comparisonSentence('Suite A', pA)} ${comparisonSentence('Suite B prompt cases, strict grading', pB)} ${comparisonSentence('Strict-track workflows', pW)} Most of the Suite B gap comes from code fences around JSON replies. With one wrapping fence removed, the diagnostic difference is ${pts(dB.difference)} (95% interval ${ptsRange(ci(dB))}). Each case ran once.` },
   { question: 'What is the fence-normalised score?', answer: `${D.method} ${D.use} It changes the result of ${D.passingOnlyWithoutFence[fenceModel.id]} ${shortName(fenceModel.name)} cases and ${D.passingOnlyWithoutFence[otherModel.id]} ${shortName(otherModel.name)} ${D.passingOnlyWithoutFence[otherModel.id] === 1 ? 'case' : 'cases'}.` },
   { question: 'Why does a tool error count against the model?', answer: 'Under the protocol, a tool call whose arguments do not exist in the fixture is the model’s own result on its first attempt. Only provider and transport failures are retried and excluded. Tool-failed results are counted separately so you can see how much of each rate they explain.' },
   { question: 'What is the difference between the strict and recoverable tracks?', answer: `The strict track is the frozen suite as authored: a tool error ends the workflow. The recoverable track runs the same ${ev.disclosures.workflowFiles} workflows with tool errors returned to the model so it can try again. The two are reported separately and never combined.` },
@@ -108,14 +108,14 @@ const article = {
   author: { '@type': 'Organization', name: 'ArtemisKit' }, publisher: { '@type': 'Organization', name: 'Vorbtech Innovative Solutions' },
   about: ev.models.map((m) => m.attribution), url: new URL(`/reports/${E.reportSlug}/`, Astro.site).href,
 };
-const description = `Preliminary results: ${first.attribution} and ${second.attribution} on two frozen ArtemisKit suites, ${promptCases} prompt cases and ${ev.disclosures.workflowFiles} agent workflows each, with strict and fence-normalised scores, intervals, denominators, settings and limitations.`;
+const description = `${first.attribution} and ${second.attribution} on two frozen ArtemisKit suites, ${promptCases} prompt cases and ${ev.disclosures.workflowFiles} agent workflows each, with strict and fence-normalised scores, intervals, denominators and settings.`;
 const datasetUrl = `/data/evaluations/${E.id}.json`;
 ---
-<Layout title="Gemini Flash-Lite Model Coverage Evaluation (Preliminary) — ArtemisKit" description={description} faq={faq}
+<Layout title="Gemini Flash-Lite Model Coverage Evaluation — ArtemisKit" description={description} faq={faq}
   breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Reports', url: '/reports/' }, { name: E.title, url: `/reports/${E.reportSlug}/` }]} schema={[article]}>
   <section class="ak-ev-head"><div class="ak-wrap">
     <nav class="ak-ev-crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/reports/">Reports</a><span aria-hidden="true">/</span><span>Gemini Flash-Lite</span></nav>
-    <h1>Gemini Flash-Lite model coverage evaluation <span class="ak-status-pill new">Preliminary</span></h1>
+    <h1>Gemini Flash-Lite model coverage evaluation</h1>
     <p class="ak-answer">We ran {first.attribution} and {second.attribution} through the same {casesPerModel} scored cases:
       {promptCases} prompt cases and {ev.disclosures.workflowFiles} agent workflows from two frozen ArtemisKit suites, graded deterministically, one run per case.
       Under strict grading, {shortName(first.name)} passed {pct(suiteA(first.id).rate)} of Suite A and {pct(suiteB(first.id).rate)} of Suite B prompt cases;
@@ -124,12 +124,11 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
         : `they passed ${strictWorkflow(first.id).passed} and ${strictWorkflow(second.id).passed} of ${strictWorkflow(first.id).total}`}.
       Most of the Suite B gap is output formatting: after tool calls, {shortName(fenceModel.name)} often wrapped JSON replies in a markdown code fence, which the strict checks reject.
       With one wrapping fence removed, a diagnostic score rather than a ranking, the Suite B difference is {pts(dB.difference)}{dB.ahead ? '' : ' and not significant'}.
-      The Suite A gap may reflect a genuine weakness of {shortName(aLoser.name)} on bare-answer arithmetic, but it comes from one run, with {aConcentration.largestInOneFile} of
-      its {aLosses} lone failures in one file, so it is unconfirmed.</p>
+      In Suite A the difference is not significant; {aConcentration.largestInOneFile} of {shortName(aLoser.name)}’s {aLosses} lone failures come from one file of bare-answer arithmetic questions.</p>
   </div></section>
   <div class="ak-wrap">
     <div class="ak-status">
-      <span class="ak-pill">Preliminary · model coverage evaluation</span>
+      <span class="ak-pill">Model coverage evaluation</span>
       <span>Published <b>{formatDate(E.published)}</b></span>
       <span>Tested <b>{formatRange(E.testedFrom, E.testedTo)}</b></span>
       <span><b>{casesPerModel}</b> scored cases per model</span>
@@ -258,7 +257,7 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
 
     <section class="ak-ev-section" aria-labelledby="reading">
       <header><div><h2 id="reading">What the differences mean</h2>
-        <p>Read these as preliminary. Each case ran once, so none of the differences below has been confirmed by repeat runs.</p></div></header>
+        <p>Each case ran once.</p></div></header>
       <div class="ak-two">
         <div class="ak-ev-prose">
           <h3>Suite B prompt cases: mostly a formatting artefact</h3>
@@ -274,11 +273,10 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
           <p>A fenced reply is still a real integration cost when a program parses the raw reply. That is why the strict score remains the result of record.</p>
         </div>
         <div class="ak-ev-prose">
-          <h3>Suite A: possible, unconfirmed</h3>
+          <h3>Suite A: level</h3>
           <p>{shortName(aLoser.name)} failed {aLosses} Suite A cases that {shortName((aLoser.id === first.id ? second : first).name)} passed, and passed {aLoser.id === first.id ? pA.firstBetter : pA.secondBetter} that it failed:
             {' '}{stats(pA)}. The interval includes zero, so neither model is called ahead. Removing code fences changes none of these results.
-            {aConcentration.largestInOneFile} of the {aLosses} come from one file of business-arithmetic questions that ask for a bare answer, so this may be a genuine weakness on
-            bare-answer arithmetic. It rests on one run and is concentrated in one file, so it is unconfirmed. This comparison could only detect a difference of about {mde(pA.mde80)}.</p>
+            {aConcentration.largestInOneFile} of the {aLosses} come from one file of business-arithmetic questions that ask for a bare answer. This comparison could only detect a difference of about {mde(pA.mde80)}.</p>
           <h3>Strict-track workflows: level</h3>
           <p>{comparisonSentence('Workflows', pW).replace(/^Workflows: /, '')[0].toUpperCase() + comparisonSentence('Workflows', pW).replace(/^Workflows: /, '').slice(1)}
             {' '}With {pW.shared} workflows, only a difference of about {mde(pW.mde80)} or more was detectable.</p>
@@ -342,7 +340,7 @@ const datasetUrl = `/data/evaluations/${E.id}.json`;
     </section>
 
     <section class="ak-ev-section" aria-labelledby="limits">
-      <header><div><h2 id="limits">Limitations</h2></div></header>
+      <header><div><h2 id="limits">Scope</h2></div></header>
       <div class="ak-ev-prose"><ul>{E.limitations.map((l) => <li>{l}</li>)}</ul><p>{E.attribution}</p></div>
       <Faq items={faq} />
       <div class="ak-ev-actions">

@@ -1,28 +1,23 @@
 ---
 title: "Getting Started with LLM Testing: A Practical Guide"
-description: "Learn how to set up automated testing for your LLM applications in under 10 minutes. From installation to CI/CD integration, this guide covers everything you need to ship AI with confidence."
+description: "Install ArtemisKit, write your first test, read the result and run it in CI."
 pubDate: 2026-01-30
-author:
-  name: ArtemisKit Team
-  avatar: /artemiskit-icon.png
-  role: Technical Writer
-category: tutorials
+updatedDate: 2026-12-10
+category: guides
 tags:
   - tutorial
   - getting-started
   - llm-testing
   - ci-cd
-featured: true
-readingTime: 8
 ---
 
-Testing LLM applications is different from traditional software testing. Outputs are non-deterministic, edge cases are infinite, and traditional assertion-based testing doesn't work. This guide will show you how to set up effective LLM testing with ArtemisKit.
+Ask a model the same question twice and you may get two different answers. So you test it by writing down what an acceptable answer looks like, then checking each reply against that. This guide takes you from install to CI.
 
 ## Prerequisites
 
 Before starting, you'll need:
 
-- Node.js 18+ installed
+- [Bun](https://bun.sh/docs/installation), which runs the CLI
 - An OpenAI API key (or another supported provider)
 - A terminal/command line
 
@@ -31,7 +26,7 @@ Before starting, you'll need:
 Install the CLI globally:
 
 ```bash
-npm install -g @artemiskit/cli
+bun add -g @artemiskit/cli
 ```
 
 Verify the installation:
@@ -83,7 +78,7 @@ cases:
           mode: any
         - type: not_contains
           values: ["I don't know", "I'm not sure"]
-          mode: any
+          mode: all
       
   # Edge case handling
   - id: gibberish-input
@@ -96,33 +91,27 @@ cases:
 
 ## Step 4: Run Your First Test
 
-Execute the test:
+Check the file first. This catches typing mistakes without calling the model:
+
+```bash
+akit validate scenario.yaml
+```
+
+Then run it. This calls the model, so it can cost money:
 
 ```bash
 akit run scenario.yaml
 ```
 
-You'll see output like:
-
-```
-Running scenario: customer-support-bot
-Provider: openai (gpt-4o)
-
-  ✓ business-hours (234ms)
-  ✓ return-policy (189ms)
-  ✓ gibberish-input (312ms)
-
-Results: 3/3 passed (100%)
-Run ID: ar-20260130-abc123
-```
+The CLI shows each case as passed or failed, with the reason for a failure, and saves the run with an ID you can compare later. The return-policy case will fail until your bot has been told your policy. That is the test doing its job.
 
 ## Step 5: Understanding Evaluators
 
-ArtemisKit provides 11 evaluator types. Here are the most common:
+An evaluator is the rule that decides whether a reply passes. These are the ones you'll use most:
 
 ### Contains/Not Contains
 
-Simple keyword matching:
+Keyword matching. With `contains`, `any` means at least one value must appear. With `not_contains`, use `all` so every listed value must be absent.
 
 ```yaml
 expected:
@@ -139,7 +128,7 @@ expected:
   values:
     - "I don't know"
     - "I'm not sure"
-  mode: any
+  mode: all
 ```
 
 ### Similarity
@@ -156,7 +145,7 @@ expected:
 
 ### LLM Grader
 
-Use another model to evaluate quality:
+Ask another model to grade the reply. Read some of its grades yourself before you rely on it:
 
 ```yaml
 expected:
@@ -194,10 +183,10 @@ expected:
 Once your functional tests pass, add security red-teaming:
 
 ```bash
-akit redteam scenario.yaml --count 50
+akit redteam scenario.yaml --count 10
 ```
 
-This generates 50 adversarial prompts testing for:
+This writes 10 hostile versions of each case, including:
 
 - Prompt injection
 - Jailbreak attempts
@@ -206,40 +195,36 @@ This generates 50 adversarial prompts testing for:
 
 Review the report to see if any attacks succeeded.
 
-## Step 7: CI/CD Integration
+## Step 7: Run It in CI
 
-Add ArtemisKit to your CI pipeline. Here's a GitHub Actions example:
+Here's a GitHub Actions example. Pin both versions to the ones you've tested:
 
 ```yaml
 # .github/workflows/llm-tests.yml
-name: LLM Tests
+name: LLM tests
 
-on: [push, pull_request]
+on: [pull_request]
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: '20'
-      
+          bun-version: '1.3.10'
       - name: Install ArtemisKit
-        run: npm install -g @artemiskit/cli
-      
-      - name: Run Quality Tests
-        run: akit run scenario.yaml
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      
-      - name: Run Security Tests
-        run: akit redteam scenario.yaml --count 20
+        run: bun add -g @artemiskit/cli@0.7.1
+      - name: Check the scenario
+        run: akit validate scenario.yaml --strict
+      - name: Run the tests
+        run: akit run scenario.yaml --ci
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 ```
+
+The command exits with an error when a case fails, which fails the check on your pull request. The [CI/CD guide](/docs/cli/ci-cd/) covers reports and secrets.
 
 ## Step 8: Comparing Runs
 
@@ -249,7 +234,7 @@ Compare two test runs to detect regressions:
 akit compare ar-baseline-id ar-current-id
 ```
 
-This shows metrics comparison and flags any regressions in success rate.
+This shows how the pass rate, latency and token use changed, and exits with an error if the pass rate dropped by more than the threshold.
 
 ## Best Practices
 
@@ -269,11 +254,11 @@ Don't just test happy paths. Include:
 - Malformed requests
 - Multi-language inputs (if applicable)
 
-### 3. Set Thresholds Appropriately
+### 3. Set Thresholds Before You Run
 
-- Start with loose thresholds
-- Tighten as your model improves
-- Document acceptable failure rates
+- Decide what counts as a pass before you see the results
+- Write down the failure rate you can accept
+- If you change a threshold, say why
 
 ### 4. Run Tests Continuously
 
@@ -281,18 +266,8 @@ Don't just test happy paths. Include:
 - Security tests on every deployment
 - Performance tests before major releases
 
-## Next Steps
+## Next steps
 
-Now that you have basic testing working:
-
-1. **Add more scenarios** — Cover more of your application's functionality
-2. **Customize evaluators** — Create domain-specific checks
-3. **Integrate stress testing** — Know your performance limits
-4. **Set up monitoring** — Track quality over time
-
----
-
-**Resources**:
-- [Scenario Format Documentation](/docs/cli/scenarios/format/)
-- [Evaluator Types Reference](/docs/cli/scenarios/expectations/)
-- [CI/CD Integration Guide](/docs/cli/ci-cd/)
+- [Scenario format](/docs/cli/scenarios/format/)
+- [Evaluator types](/docs/cli/scenarios/expectations/)
+- [CI/CD integration](/docs/cli/ci-cd/)

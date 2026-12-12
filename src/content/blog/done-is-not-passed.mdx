@@ -1,0 +1,82 @@
+---
+title: "Done is not passed: write down what a pass looks like"
+description: "An AI can finish its run and still get the job wrong. Here’s how to write the pass rule first, and check it before you call a model."
+pubDate: 2026-12-11
+category: guides
+tags:
+  - getting-started
+  - scenarios
+---
+
+Ask an AI assistant to say hello in exactly three words. Suppose it replies:
+
+> Hello there, how can I help you?
+
+It answered, it was polite and nothing crashed. It also used seven words. Whether that counts as a pass depends on a rule you wrote before you asked.
+
+## Two different questions
+
+When a test finishes, there are two things to ask:
+
+- **Did it run?** The model replied, or the agent stopped without an error.
+- **Did it pass?** The reply did what the job needed.
+
+Software logs answer the first question well. A green tick next to "completed" feels like good news, so the second question often goes unasked. An agent can finish cleanly after emailing the wrong customer.
+
+## Write the rule first
+
+Here is the three-word job as an ArtemisKit scenario. It has the prompt, and it has the rule for a pass:
+
+```yaml
+name: three-word-hello
+description: The reply must be a greeting in exactly three words
+provider: openai
+model: gpt-5
+
+cases:
+  - id: three-word-hello
+    prompt: "Say hello in exactly three words."
+    expected:
+      type: regex
+      pattern: "^\\S+ \\S+ \\S+$"
+```
+
+The pattern means: three groups of characters, with one space between each. "Hello there, friend" passes. The seven-word reply fails, and so does a bare "Hello".
+
+Notice what this rule leaves out. It doesn't check that the reply is a greeting, so "Cats eat fish" would pass too. You only see a gap like that once the rule is written down. Add a second check for it when it matters.
+
+## Check the file before you spend anything
+
+A badly written test is worse than none, because you'll believe its result. Run `validate` first. It reads the file without calling a model:
+
+```
+$ akit validate hello.yaml
+Validating scenarios...
+
+✓ hello.yaml
+
+✓ 1 passed
+```
+
+If you misspell `pattern`, it stops you:
+
+```
+✗ broken.yaml
+  Line 9: Invalid input
+
+✗ 1 failed
+```
+
+When the file is clean, `akit run hello.yaml` asks the model and applies your rule.
+
+## Start with one real task
+
+Choose something your AI did this week, and answer three questions:
+
+1. What was it asked to do?
+2. What would a correct result contain?
+3. What would make you reject it?
+
+The third answer is often the most useful. "Never promises a refund" or "never sends without approval" is easy to check, and it catches mistakes that a general quality score misses.
+
+Turn those answers into one case and run it. Then change the wording of the prompt and run it again. [Getting started](/docs/getting-started/) takes you through the install, and the [list of checks](/docs/cli/scenarios/expectations/) shows the other kinds of rule you can write.

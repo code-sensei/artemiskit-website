@@ -1,0 +1,49 @@
+---
+title: "Microsoft wants governments to test AI models. You’d still need your own test"
+description: "Microsoft is asking Congress for mandatory testing of the most advanced models before release. That would check for danger. Whether a model suits your job is a separate question."
+pubDate: 2026-12-16
+incidentDate: 2026-12-08
+category: news
+tags:
+  - regulation
+  - governance
+  - frontier-models
+sources:
+  - title: "AI safety can't wait"
+    publisher: "Microsoft, Brad Smith, 8 December 2026"
+    url: https://blogs.microsoft.com/blog/2026/12/08/ai-safety-cant-wait/
+---
+
+On 8 December Microsoft set out five steps it wants on AI safety. The largest is a law. Brad Smith, its president, asks Congress to pass one in the first half of 2027, with "mandatory government evaluations" for the most advanced models.
+
+It would have force behind it. The government would get "explicit legal authority" to "halt and delay the release of a model that is deemed too dangerous", and could require more safety work first.
+
+No bill has passed yet. But the idea of a government test before release now has a large backer, so it's worth being clear about what such a test would do.
+
+## It would look for danger
+
+The tests Microsoft describes are for the most advanced models, and for the worst things they might do. They would ask whether a model is too dangerous to release.
+
+Microsoft says government testing should "complement rather than replace" the checks companies run themselves. It also wants testing by independent groups, and more public detail on results, some of it "redacted significantly" for security.
+
+We think that kind of testing is worth doing. It's also a different test from the one you need.
+
+## It wouldn't know your job
+
+Say a model passes. You put it in a support assistant with access to your orders, and a customer asks for a refund outside the policy. Does it refuse? Does it say why? Does it hand over to a person?
+
+No national test will cover that, because the answer depends on your policy, your prompt and the tools you connected. The same model can do well in one product and badly in another.
+
+Even a small version change matters. In November we found a [model upgrade](/blog/same-score-different-behaviour/) that kept nearly the same score and began masking customer emails. Nobody would stop a release over that. It would still break a CRM.
+
+## One idea worth borrowing
+
+Another of Microsoft's steps is about controls that sit outside the model, where they can "preserve independently verifiable evidence". You can apply that at any size.
+
+If your agent says it sent a message, check the outbox. If it says it updated a record, read the record. The model's own account of what it did is a claim, and the system it acted on holds the evidence.
+
+## What to do this week
+
+Take the AI feature you'd least like to explain to a customer, and write down three things it must never do. Turn each into a test and run them before your next change goes out. Our guide to [writing a pass rule](/blog/done-is-not-passed/) covers the first one.
+
+A law, if it comes, is at least months away. Your next model upgrade is probably sooner.

@@ -1,0 +1,66 @@
+---
+title: "Right answer, broken parser"
+description: "A model upgrade kept the arithmetic and changed the format. Any code reading that reply would have failed."
+pubDate: 2026-12-13
+category: evaluations
+tags:
+  - ling
+  - model-upgrades
+  - output-format
+---
+
+A customer changes plan partway through the month. Your software asks a model to work out the charge, with one instruction at the end: reply with only the dollar amount, to two decimals.
+
+The older version of the model replied:
+
+```
+5.00
+```
+
+The newer version replied:
+
+```
+**$5.00**
+
+- Credit for unused old plan:
+  $30 × (10/30) = $10.00
+- Charge for remaining days on new plan:
+  $45 × (10/30) = $15.00
+- Net charged: $15.00 − $10.00 = **$5.00**
+```
+
+Both are right, and a person might even prefer the second. The program waiting for a number would have choked on it.
+
+## What we measured
+
+This comes from our [November test of Ling-3.2-flash](/reports/ling-3-2-flash-regression/). We ran the billing question eight times on each version. Ling-3.1-flash kept the format in 8 of 8 runs. Ling-3.2-flash kept it in 0 of 8.
+
+A second task asked for a parcel count and gave the same split: 8 of 8 against 0 of 8.
+
+Across all 23 of our bare-answer cases with thinking on, the newer version kept the format in 64 of 69 runs. The older one kept it in all of them. That's an awkward kind of bug: small enough to pass a demo, and steady enough to fail every customer who hits it.
+
+## The check that caught it
+
+We didn't ask another model whether the reply looked good. A grader that reads for meaning would likely have passed it, since the answer was correct.
+
+The check was a pattern:
+
+```yaml
+expected:
+  type: regex
+  pattern: "^\\s*\\$?5\\.00\\s*$"
+```
+
+It allows a dollar sign and spare spaces around the number. Anything else fails.
+
+## Test the format as its own thing
+
+If code reads your model's reply, you have two requirements: the answer is right, and the shape is what the code expects. Test both.
+
+- **A bare value:** match the whole reply with a [regex check](/docs/cli/scenarios/expectations/). Start it with `^` and end it with `$`, or extra text will slip through.
+- **JSON:** use a `json_schema` check, so a missing field fails.
+- **Either one:** run each case several times. One lucky run proves little.
+
+Where your provider offers structured output, use it. Then keep the check anyway, because an upgrade can change the behaviour of either one without telling you.
+
+Pick one prompt whose reply goes straight into your code, and write that check before your next upgrade.

@@ -104,6 +104,8 @@ export default defineConfig({
                 { label: "stress", link: "/docs/cli/commands/stress/" },
                 { label: "baseline", link: "/docs/cli/commands/baseline/" },
                 { label: "validate", link: "/docs/cli/commands/validate/" },
+                { label: "experiment", link: "/docs/cli/commands/experiment/" },
+                { label: "workflow", link: "/docs/workflows/execution/" },
                 { label: "report", link: "/docs/cli/commands/report/" },
                 { label: "compare", link: "/docs/cli/commands/compare/" },
                 { label: "history", link: "/docs/cli/commands/history/" },
@@ -161,6 +163,7 @@ export default defineConfig({
               badge: { text: "New", variant: "tip" },
             },
             { label: "Evaluation API", link: "/docs/sdk/evaluation/" },
+            { label: "Experiments", link: "/docs/sdk/experiments/" },
             { label: "Guardian Mode", link: "/docs/sdk/guardian/" },
             { label: "Test Matchers", link: "/docs/sdk/matchers/" },
             {

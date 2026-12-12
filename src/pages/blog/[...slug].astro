@@ -1,35 +1,66 @@
 ---
-import { getCollection, render } from 'astro:content';
-import BlogLayout from '../../layouts/BlogLayout.astro';
+import { render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import PostList from '../../components/blog/PostList.astro';
+import ShortVideo from '../../components/blog/ShortVideo.astro';
+import { categoryLabel, formatDate, getPosts, postUrl, readingMinutes } from '../../lib/blog';
+import '../../styles/blog.css';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog', ({ data }) => !data.draft);
-  return posts.map(post => ({
-    // In Astro 5 with glob loader, use 'id' for the slug (filename without extension)
-    params: { slug: post.id.replace(/\.mdx$/, '') },
-    props: { post },
+  const MORE_POSTS = 3;
+  const posts = await getPosts();
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post, more: posts.filter((other) => other.id !== post.id).slice(0, MORE_POSTS) },
   }));
 }
-
-const { post } = Astro.props;
+const { post, more } = Astro.props;
+const { title, description, pubDate, updatedDate, incidentDate, category, tags, sources, video } = post.data;
 const { Content } = await render(post);
-
-// Calculate reading time if not set - use body if available, otherwise estimate
-const wordCount = post.body ? post.body.split(/\s+/).length : 500;
-const readingTime = post.data.readingTime || Math.ceil(wordCount / 200);
+const hasRail = Boolean(video) || sources.length > 0;
+const organization = { '@type': 'Organization', name: 'ArtemisKit', url: Astro.site?.href };
+const schema = {
+  '@type': 'BlogPosting', headline: title, description,
+  datePublished: pubDate.toISOString(), dateModified: (updatedDate ?? pubDate).toISOString(),
+  author: organization, publisher: organization,
+  mainEntityOfPage: new URL(postUrl(post), Astro.site).href,
+  ...(sources.length > 0 && { citation: sources.map((source) => source.url) }),
+};
 ---
-
-<BlogLayout
-  title={post.data.title}
-  description={post.data.description}
-  pubDate={post.data.pubDate}
-  updatedDate={post.data.updatedDate}
-  incidentDate={post.data.incidentDate}
-  author={post.data.author}
-  category={post.data.category}
-  tags={post.data.tags}
-  image={post.data.image}
-  readingTime={readingTime}
->
-  <Content />
-</BlogLayout>
+<Layout title={`${title} — ArtemisKit`} description={description} schema={[schema]}
+  breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Blog', url: '/blog/' }, { name: title, url: postUrl(post) }]}>
+  <article>
+    <header class="ak-wrap ak-post-head">
+      <nav class="ak-post-crumbs" aria-label="Breadcrumb"><a href="/blog/">Blog</a><span aria-hidden="true">/</span><a href={`/blog/category/${category}/`}>{categoryLabel(category)}</a></nav>
+      <h1>{title}</h1>
+      <p class="ak-post-standfirst">{description}</p>
+      <p class="ak-post-meta">
+        <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+        {updatedDate && <span>Updated {formatDate(updatedDate)}</span>}
+        {incidentDate && <span>Reported {formatDate(incidentDate)}</span>}
+        <span>{readingMinutes(post)} min read</span>
+      </p>
+    </header>
+    <div class:list={['ak-wrap ak-post-body', { 'has-rail': hasRail }]}>
+      <div class="ak-post-prose">
+        <Content />
+      </div>
+      {hasRail && (
+        <aside class="ak-post-rail" aria-label="Video and sources">
+          {video && <ShortVideo {...video} />}
+          {sources.length > 0 && (
+            <section>
+              <h2>Sources</h2>
+              <ul>{sources.map((source) => <li><a href={source.url}>{source.title}</a><span>{source.publisher}</span></li>)}</ul>
+            </section>
+          )}
+        </aside>
+      )}
+    </div>
+    <footer class="ak-wrap ak-post-foot">
+      <p class="ak-post-next">Your AI has a job. Test it for that job. <a href="/docs/getting-started/">Get started with ArtemisKit</a> or <a href="/apply/">request an assessment</a>.</p>
+      {tags.length > 0 && <ul class="ak-post-tags" aria-label="Tags">{tags.map((tag) => <li><a href={`/blog/tag/${tag}/`}>{tag}</a></li>)}</ul>}
+    </footer>
+  </article>
+  {more.length > 0 && <section class="ak-wrap ak-post-more"><h2>More from the blog</h2><PostList posts={more} heading="h3" /></section>}
+</Layout>

@@ -92,7 +92,7 @@ for (const pathname of [...locations].sort()) {
 }
 const docs = pages.filter((page) => page.pathname.startsWith('/docs/'));
 if (!pages.length || !docs.length) throw new Error('No public website or documentation pages found.');
-const summary = 'ArtemisKit is an open-source AI evaluation and assurance toolkit by Vorbtech Innovative Solutions. It supports scenario-based tests and evidence inspection. The CLI requires Bun. Results are scoped to the tested scenario and do not certify safety or compliance.';
+const summary = 'ArtemisKit is an open-source AI evaluation and assurance toolkit by Vorbtech Innovative Solutions. It supports scenario-based tests and evidence inspection. The CLI requires Bun.';
 function index(title, subset, fullUrl) {
   const groups = title.includes('documentation') ? [['Documentation', subset]] : [
     ['Website and product', subset.filter((p) => !p.pathname.startsWith('/docs/') && !p.pathname.startsWith('/blog/'))],

@@ -1,6 +1,19 @@
 ---
-import { getCollection } from 'astro:content';import Page from '../../../layouts/ContentPage.astro';
-export async function getStaticPaths(){const posts=await getCollection('blog',({data})=>!data.draft);const tags=[...new Set(posts.flatMap(p=>p.data.tags))];return tags.map(tag=>({params:{tag},props:{tag,posts:posts.filter(p=>p.data.tags.includes(tag)).sort((a,b)=>b.data.pubDate.valueOf()-a.data.pubDate.valueOf())}}))}
-const {tag,posts}=Astro.props;
+import Layout from '../../../layouts/Layout.astro';
+import CategoryNav from '../../../components/blog/CategoryNav.astro';
+import PostList from '../../../components/blog/PostList.astro';
+import { getPosts } from '../../../lib/blog';
+import '../../../styles/blog.css';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  const tags = [...new Set(posts.flatMap((post) => post.data.tags))];
+  return tags.map((tag) => ({ params: { tag }, props: { tag, posts: posts.filter((post) => post.data.tags.includes(tag)) } }));
+}
+const { tag, posts } = Astro.props;
 ---
-<Page title={`Articles tagged “${tag}”.`} description={`Explore existing ArtemisKit articles about ${tag}. Publication dates and original article context are retained. Consult the current toolkit documentation for version-specific instructions.`} eyebrow="Article archive"><div class="ak-oss-links">{posts.map(p=><a href={`/blog/${p.id}/`}><span>{p.data.title}</span><span>↗</span></a>)}</div><p><a href="/blog/">All articles</a></p></Page>
+<Layout title={`Posts tagged ${tag} — ArtemisKit Blog`} description={`ArtemisKit blog posts about ${tag}.`}
+  breadcrumbs={[{ name: 'Home', url: '/' }, { name: 'Blog', url: '/blog/' }, { name: tag, url: `/blog/tag/${tag}/` }]}>
+  <section class="ak-wrap ak-blog-head"><h1>Posts tagged “{tag}”</h1></section>
+  <div class="ak-wrap ak-blog-body"><CategoryNav current="tag" /><PostList posts={posts} /></div>
+</Layout>

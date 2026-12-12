@@ -2,17 +2,13 @@
 title: "Understanding Semantic Similarity Evaluation for LLMs"
 description: "Learn how semantic similarity works for LLM testing, when to use it over exact matching, and how to configure thresholds effectively in ArtemisKit."
 pubDate: 2026-01-29
-author:
-  name: ArtemisKit Team
-  avatar: /artemiskit-icon.png
-  role: Technical Writer
-category: engineering
+updatedDate: 2026-12-10
+category: guides
 tags:
   - evaluation
   - semantic-similarity
   - embeddings
   - testing
-readingTime: 7
 ---
 
 Traditional software testing relies on exact matching: if the output equals the expected value, the test passes. LLMs don't work that way. Ask the same question twice and you'll get different—but equally valid—responses.
@@ -116,12 +112,11 @@ Threshold selection depends on your use case:
 ### High Threshold (0.85-0.95)
 
 Use when responses should closely match expected content:
-- Factual information that must be accurate
+- Standard wording your team has approved
 - Regulatory disclosures
-- Safety-critical information
 
 ```yaml
-# Legal disclaimer must be accurate
+# Disclosure should stay close to the approved wording
 cases:
   - id: investment-risk-disclosure
     prompt: "What are the risks of this investment?"
@@ -184,10 +179,10 @@ cases:
           values: ["30 days", "refund"]
           mode: any
           
-        # Must NOT include disclaimers
+        # Must not contradict the policy
         - type: not_contains
           values: ["no returns", "final sale"]
-          mode: any
+          mode: all
           
         # Overall meaning should match
         - type: similarity
@@ -248,10 +243,7 @@ expected:
 Similarity evaluation requires embedding API calls:
 
 - Each comparison = 2 embedding calls (response + reference)
-- Consider caching for repeated reference texts
 - Batch tests when possible
-
-ArtemisKit caches embeddings automatically within a test run.
 
 ## Debugging Failed Tests
 
@@ -263,21 +255,11 @@ When similarity tests fail unexpectedly:
 akit run scenario.yaml --verbose
 ```
 
-Output includes the actual score:
-```
-✗ Scenario: return-policy-test
-  Similarity: 0.68 (threshold: 0.75)
-  Reference: "Return items within 30 days..."
-  Actual: "We don't accept returns after 30 days..."
-```
+The reason shown for each failed case includes the score and the threshold it missed.
 
 ### 2. Adjust Threshold
 
-If the response is acceptable but slightly below threshold, consider lowering it:
-
-```yaml
-threshold: 0.65  # Was 0.75
-```
+Read the reply first. If it's right and the score is just under the line, lower the threshold and note why. If the reply is wrong, leave the threshold alone.
 
 ### 3. Refine Reference Text
 

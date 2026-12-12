@@ -1,0 +1,27 @@
+---
+interface Props { youtubeId: string; title: string }
+const { youtubeId, title } = Astro.props;
+---
+<figure class="ak-short" data-youtube-id={youtubeId} data-title={title}>
+  <a href={`https://www.youtube.com/shorts/${youtubeId}`}>
+    <span class="ak-short-play" aria-hidden="true">▶</span>
+    <strong>{title}</strong>
+    <span>Watch the Short</span>
+  </a>
+  <figcaption>Plays from YouTube when you press it.</figcaption>
+</figure>
+<script>
+  // Nothing loads from YouTube until the reader asks for it. Without JavaScript the link opens YouTube.
+  document.querySelectorAll<HTMLElement>('.ak-short').forEach((short) => {
+    short.querySelector('a')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      const player = document.createElement('iframe');
+      player.src = `https://www.youtube-nocookie.com/embed/${short.dataset.youtubeId}?autoplay=1&rel=0`;
+      player.title = short.dataset.title ?? 'YouTube video';
+      player.allow = 'autoplay; encrypted-media; picture-in-picture';
+      player.allowFullscreen = true;
+      short.replaceChildren(player);
+      player.focus();
+    });
+  });
+</script>
