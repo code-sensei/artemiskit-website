@@ -23,13 +23,13 @@ OpenAI will shut down GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini in its API o
 
 The recommended replacement for all of them is `gpt-6-luna`. Fine-tuned versions follow the same shutdown schedule as the models they're built on.
 
-That leaves about two weeks. OpenAI's own migration advice fits in two sentences: "Run representative requests against both models. Compare outputs, latency, and cost before switching production traffic to the replacement."
+That leaves about two weeks. OpenAI's own migration advice fits in one sentence: "Before switching production traffic, use the same tasks to compare quality, latency, and cost per successful task, including usage from retries and corrections."
 
 Here's one way to do that.
 
 ## Write down the jobs first
 
-Representative requests are your requests: the system prompt you actually ship, and the questions customers actually ask. Start with the jobs where a quiet change would hurt. For a support assistant, that's the refund it must decline after 30 days, the email address it must save to the CRM exactly as written, and the reply your code parses, where only a number will do.
+Use your own tasks: the system prompt you actually ship, and the questions customers actually ask. Start with the jobs where a quiet change would hurt. For a support assistant, that's the refund it must decline after 30 days, the email address it must save to the CRM exactly as written, and the reply your code parses, where only a number will do.
 
 Write each one as a scenario case with a pass rule. If you haven't done that before, [Done is not passed](/blog/done-is-not-passed/) walks through the first one.
 
